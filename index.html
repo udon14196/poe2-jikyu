@@ -213,7 +213,7 @@ footer{margin-top:2rem}
     </div>
     <button type="button" id="theme-btn" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>ダーク</button>
   </div>
-  <p class="sub">ファームの純利益と時給を神換算で測るツールです。記録・入力はこのブラウザの中にだけ保存され、他の人とは共有されません。ブラウザのデータを消すと記録も消えるので、大事な記録は下の「記録を書き出す」でバックアップしてください。</p>
+  <p class="sub">ファームの純利益と時給を神換算で測るツールです。<br>記録・入力はこのブラウザの中にだけ保存され、他の人とは共有されません。<br>ブラウザのデータを消すと記録も消えるので、大事な記録は下の「記録を書き出す」でバックアップしてください。</p>
 
   <nav class="tabs" aria-label="タブ">
     <button type="button" id="tab-home" aria-pressed="true">ホーム</button>
@@ -229,8 +229,8 @@ footer{margin-top:2rem}
           <select id="farm-type" class="input"></select>
         </div>
         <div>
-          <label class="label" for="farm-detail">詳細（島・ティア・条件など）</label>
-          <input id="farm-detail" class="input" placeholder="例: グランド島 / 黄色箱だけ" />
+          <label class="label" for="farm-detail">備考</label>
+          <input id="farm-detail" class="input" />
         </div>
         <div>
           <span class="label" id="runs-label">周回数</span>
@@ -262,27 +262,19 @@ footer{margin-top:2rem}
 
       <div class="panel panel-dashed">
         <div class="row-flex" style="justify-content:space-between">
-          <strong style="display:inline-flex;align-items:center;gap:.4rem"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--accent)"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>スクショから読み取る</strong>
+          <strong style="display:inline-flex;align-items:center;gap:.4rem"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--accent)"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>スクショ・写真から読み取る</strong>
         </div>
-        <p class="small" style="margin:.35rem 0 0">カレンシー／アビスタブなどのスクショを選ぶと、このブラウザの中で個数の数字を読み取ります（画像は外に送りません）。読み取り結果は確認画面でアイテム名と対応付けてから、開始／終了個数に反映します。自動の対応付けは目安なので、反映前に必ず確認してください。複数枚まとめて選ぶと合計します。</p>
-        <div class="row-flex" style="margin-top:.6rem">
-          <label class="label" for="scan-tab" style="margin:0">タブの種類（対応付けの目安）</label>
-          <select id="scan-tab" class="input" style="width:auto">
-            <option value="currency">カレンシータブ</option>
-            <option value="abyss">アビスタブ</option>
-            <option value="other">その他（手動で対応付け）</option>
-          </select>
-        </div>
+        <p class="small" style="margin:.35rem 0 0">複数枚登録可能です。</p>
         <input type="file" id="scan-file" accept="image/*" multiple class="hidden" aria-label="スタッシュのスクリーンショットを選ぶ" />
         <div class="scan-grid">
-          <button type="button" class="scan-btn" id="scan-start-btn">
-            <strong style="font-size:.85rem;display:inline-flex;align-items:center;gap:.35rem"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--accent)"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>開始スクショ</strong>
-            <span class="small" id="scan-start-hint">クリックしてスクショを選ぶ</span>
+          <button type="button" class="scan-btn" id="scan-start-btn" aria-label="開始のスクショ・写真を選ぶ">
+            <strong style="font-size:.85rem;display:inline-flex;align-items:center;gap:.35rem"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--accent)"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>開始</strong>
+            <span class="small" id="scan-start-hint"></span>
             <span class="small" id="scan-start-count" style="font-weight:700">未読み込み</span>
           </button>
-          <button type="button" class="scan-btn" id="scan-end-btn">
-            <strong style="font-size:.85rem;display:inline-flex;align-items:center;gap:.35rem"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--accent)"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>終了スクショ</strong>
-            <span class="small" id="scan-end-hint">クリックしてスクショを選ぶ</span>
+          <button type="button" class="scan-btn" id="scan-end-btn" aria-label="終了のスクショ・写真を選ぶ">
+            <strong style="font-size:.85rem;display:inline-flex;align-items:center;gap:.35rem"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--accent)"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>終了</strong>
+            <span class="small" id="scan-end-hint"></span>
             <span class="small" id="scan-end-count" style="font-weight:700">未読み込み</span>
           </button>
         </div>
@@ -319,7 +311,6 @@ footer{margin-top:2rem}
             <div class="col"><span>アイテム</span><span style="text-align:center">開始</span><span style="text-align:center">終了</span><span style="text-align:center">単価（神）</span><span style="text-align:right">差分価値</span><span></span></div>
           </div></div>
           <ul class="item-list" id="item-list"></ul>
-          <button type="button" class="btn btn-ghost btn-sm" id="add-row" style="margin-top:.5rem;border-style:dashed"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>行を追加（タブレット・ユニークなど）</button>
           <p class="small" style="margin:.5rem 0 0">開始個数と終了個数を入れると、差分×単価で純利益を計算します。単価は相場から自動で入ります（手で書き換えると手入力として固定されます）。</p>
         </div>
       </div>
@@ -492,7 +483,6 @@ function expenseHtml(prefix,showOther){
   +'<input id="'+prefix+'-other" class="input num" data-x="other" inputmode="decimal" placeholder="0" style="text-align:center">'
   +'<p class="small" style="margin:.25rem 0 0">マップ・タブレット以外の経費だけ入れてください。</p></div>':"")+'</div>'
   +'<p class="msg-warn hidden" data-x="missing">経費の単価が未取得のものがあります。その分は0神として計算中です。相場を更新するか、アイテム行に単価を入れてください。</p>'
-  +'<p class="small" style="margin:.5rem 0 0">単価は各アイテム行の単価（相場から自動取得）を使います。アイテム個数の増減でも同じ消費を数えると二重になるので、その分は該当行の個数を空欄にするか、自動計上を切ってください。</p>'
   +"</div>";
 }
 /* bind an expense panel to a model {runs(),mapCostAuto,tabletChaos,expenses,perMapDiv(),chaosPriceDiv(),missing(),onChange} */
@@ -578,7 +568,7 @@ function updateSummary(){
   if(draft.runs>0)$("hero-per-run").textContent=fmtDiv(c.netDiv/draft.runs)+" 神";
   $("timer-btn").innerHTML=running?icon("pause")+"一時停止":c.elapsedSec>0?icon("play")+"再開":icon("play")+"計測開始";
   renderFinishGate();
-  $("items-summary").textContent=c.rows.length+"件・変化 "+c.rows.filter(r=>r.diff!==0).length+"件・差分 "+fmtDiv(c.stashDiv)+" 神";
+  $("items-summary").textContent=c.rows.length+"件・変化 "+c.rows.filter(r=>r.diff!==0).length+"件";
   $("missing-price").classList.toggle("hidden",!c.missingPrice);
   /* row values */
   c.rows.forEach((r,i)=>{
@@ -691,12 +681,6 @@ $("item-list").addEventListener("click",e=>{
   const i=+btn.dataset.i;
   if(btn.dataset.act==="del"){d().rows.splice(i,1);refresh(false)}
   if(btn.dataset.act==="auto"){const r=d().rows[i],it=r&&marketFor(r.name);if(it){r.price=formatPrice(it.priceDiv);r.manualPrice=false;refresh(false)}}
-});
-$("add-row").addEventListener("click",()=>{
-  d().rows.push({name:"",start:"",end:"",price:"",manualPrice:false});
-  if(!state.itemsOpen)setItemsOpen(true,true);else refresh(false);
-  const inputs=document.querySelectorAll('#item-list [data-f="name"]');
-  const last=inputs[inputs.length-1];if(last)last.focus();
 });
 $("items-toggle").addEventListener("click",()=>setItemsOpen(!state.itemsOpen,true));
 
@@ -924,7 +908,7 @@ function editFormHtml(s){
     +'<div class="grid2">'
     +'<div><label class="label" for="edit-type">何のファーム？</label><select id="edit-type" class="input">'
     +types.map(t=>'<option value="'+esc(t)+'"'+(t===s.farmType?" selected":"")+">"+esc(t)+"</option>").join("")+"</select></div>"
-    +'<div><label class="label" for="edit-detail">詳細（島・ティア・条件など）</label><input id="edit-detail" class="input" value="'+esc(s.farmDetail)+'"></div>'
+    +'<div><label class="label" for="edit-detail">備考</label><input id="edit-detail" class="input" value="'+esc(s.farmDetail)+'"></div>'
     +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem">'
     +'<div><label class="label" for="edit-minutes">計測時間（分）</label><input id="edit-minutes" class="input num" inputmode="decimal" style="text-align:center" value="'+esc(editModel.minutes)+'"></div>'
     +'<div><label class="label" for="edit-runs">周回数</label><input id="edit-runs" class="input num" inputmode="numeric" placeholder="0" style="text-align:center" value="'+esc(editModel.runs)+'"></div></div>'
@@ -1131,7 +1115,6 @@ $("view-cheat").innerHTML='<section class="card"><h2 style="font-size:1.4rem">�
     +row.runes.map(r=>'<li><span class="rune-icon"><img src="'+(ICON_DATA[r[2]]||"")+'" alt="'+esc(r[0])+'のルーンシェイプ"></span>'
       +'<span style="min-width:0"><strong style="font-size:1.05rem">'+esc(r[0])+'</strong><span class="small" style="display:block">'+esc(r[1])+"</span></span></li>").join("")
     +"</ul></div>").join("")
-  +'<p class="small" style="font-size:.85rem;margin:.5rem 0 0">※ 赤い旗も最優先。同じ引き継ぎルーンの重複は避ける。それ以外は無理に拾わない。</p>'
   +'<h3 style="margin:1.75rem 0 0">② 海でたどる噂</h3>'
   +RUMOR_TIERS.map(row=>'<div class="cheat-row" style="align-items:center">'+tierBadge(row.tier)
     +'<p style="margin:0;font-weight:700;line-height:1.7">'+esc(row.rumors.join(" ／ "))
@@ -1205,9 +1188,7 @@ function renderScanCounts(){
     el.textContent=n>0?n+"枚読み込み済み":"未読み込み";
     el.style.color=n>0?"var(--gain)":"var(--dim)";
     const hint=$("scan-"+t+"-hint");
-    hint.innerHTML=scanPreviews[t].length
-      ?scanPreviews[t].map((u,i)=>'<img src="'+u+'" alt="'+(t==="start"?"開始":"終了")+'スクショのプレビュー'+(i+1)+'">').join("")+'<span style="display:block">もう一度クリックで追加読み込み</span>'
-      :"クリックしてスクショを選ぶ";
+    hint.innerHTML=scanPreviews[t].map((u,i)=>'<img src="'+u+'" alt="'+(t==="start"?"開始":"終了")+'スクショのプレビュー'+(i+1)+'">').join("");
   }
 }
 let tesseractPromise=null;
@@ -1348,7 +1329,7 @@ async function onScanFiles(files){
   prog.textContent="スクショを読み取り中…（初回はOCRの読み込みで少し時間がかかります）";
   prog.classList.remove("hidden");
   try{
-    const tabKind=$("scan-tab").value;
+    const tabKind=d().farmType==="アビス"?"abyss":"currency"; /* タブ選択は廃止。アビスファーム時はアビスタブとして対応付ける */
     let items=[];
     for(const f of list)items=items.concat(await ocrImage(f,tabKind));
     if(items.length===0){
