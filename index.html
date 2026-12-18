@@ -1,0 +1,1396 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>POE2-時給　1.0</title>
+<meta name="description" content="Path of Exile 2のファーム時給を測るツール。記録は開いた人のブラウザ内にだけ保存されます。" />
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#fbfcfd; --surface:#ffffff; --surface-2:#f4f4fc; --text:#28253b; --dim:#554e7b;
+  --accent:#5266eb; --on-accent:#ffffff; --accent-tint:#edecfb; --border:#e4e4ef;
+  --gain:#177245; --loss:#c92a3a; --ember:#b45309; --radius:16px;
+  --shadow:0 1px 2px rgba(40,37,59,.04),0 8px 24px rgba(40,37,59,.05);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#171721; --surface:#1e1e2a; --surface-2:#232331; --text:#ededf3; --dim:#a7a7bd;
+    --accent:#8fa2f5; --on-accent:#171721; --accent-tint:#2a2f52; --border:#33334a;
+    --gain:#7fd6a4; --loss:#ff9aa5; --ember:#ffb86b;
+    --shadow:0 1px 2px rgba(0,0,0,.25),0 8px 24px rgba(0,0,0,.3);
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#171721; --surface:#1e1e2a; --surface-2:#232331; --text:#ededf3; --dim:#a7a7bd;
+  --accent:#8fa2f5; --on-accent:#171721; --accent-tint:#2a2f52; --border:#33334a;
+  --gain:#7fd6a4; --loss:#ff9aa5; --ember:#ffb86b;
+  --shadow:0 1px 2px rgba(0,0,0,.25),0 8px 24px rgba(0,0,0,.3);
+}
+:root[data-theme="light"]{color-scheme:light}
+.header-row{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.title-row{display:flex;align-items:baseline;gap:.75rem;flex-wrap:wrap;min-width:0}
+.credit{font-size:.8rem;color:var(--dim);white-space:nowrap}
+.credit a{color:var(--dim);text-decoration:none}
+.credit a:hover{color:var(--accent);text-decoration:underline}
+#theme-btn{flex-shrink:0;border:1px solid var(--border);background:var(--surface);color:var(--text);
+  border-radius:999px;padding:.45rem .9rem;font-weight:700;font-size:.85rem;min-height:2.75rem;box-shadow:var(--shadow)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+  font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",-apple-system,system-ui,"Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:none;min-height:2.25rem}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.ic{width:1.05em;height:1.05em;flex-shrink:0;vertical-align:-.18em}
+.h2-ic{display:flex;align-items:center;gap:.5rem}
+.h2-ic .ic{color:var(--accent);width:1.25rem;height:1.25rem}
+#theme-btn{display:inline-flex;align-items:center;gap:.4rem;margin-left:auto}
+#items-chev{display:inline-flex;transition:transform .3s ease-out}
+@media (prefers-reduced-motion:reduce){#items-chev{transition:none}}
+.session-chev{display:inline-flex;color:var(--dim)}
+.todo-list{list-style:none;margin:.75rem 0 0;padding:0}
+.todo-list li{display:flex;align-items:center;gap:.5rem}
+.todo-list label{display:flex;align-items:center;gap:.6rem;flex:1;min-height:2.5rem;padding:.25rem 0;cursor:pointer;min-width:0}
+.todo-list input[type="checkbox"]{width:1.25rem;height:1.25rem;flex-shrink:0;accent-color:var(--accent)}
+.todo-done{color:var(--dim);text-decoration:line-through}
+.todo-form{display:flex;gap:.5rem;margin-top:.75rem}
+.todo-form .input{flex:1;min-width:0}
+main{max-width:72rem;margin:0 auto;padding:1rem 1rem 4rem}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  box-shadow:var(--shadow);padding:1.25rem;margin-top:1rem}
+h1{font-size:1.35rem;margin:0;letter-spacing:-.01em}
+h2{font-size:1.2rem;margin:0;letter-spacing:-.01em}
+.sub{color:var(--dim);font-size:.85rem;margin:.35rem 0 0;line-height:1.6}
+.label{display:block;font-size:.75rem;font-weight:600;color:var(--dim);margin-bottom:.25rem}
+.input{width:100%;border:1px solid var(--border);border-radius:8px;background:var(--bg);
+  padding:.45rem .5rem;min-height:2.25rem;outline:none}
+.input:focus{border-color:var(--accent)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;border-radius:8px;
+  padding:.5rem 1rem;font-weight:700;min-height:2.75rem}
+.btn-accent{background:var(--accent);color:var(--on-accent)}
+.btn-ghost{border:1px solid var(--border);background:var(--surface);color:var(--dim);font-weight:600}
+.btn-sm{min-height:2.25rem;padding:.35rem .75rem;font-size:.8rem}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:.25rem;background:var(--surface-2);
+  border:1px solid var(--border);border-radius:var(--radius);padding:.25rem;margin-top:1rem}
+.tabs button{border-radius:999px;padding:.55rem .75rem;font-weight:700;color:var(--dim);min-height:2.75rem}
+.tabs button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.grid3{display:grid;gap:.75rem;margin-top:1rem}
+@media(min-width:640px){.grid3{grid-template-columns:1fr 1fr auto}}
+.stepper{display:flex;align-items:center;gap:.25rem}
+.stepper button{border:1px solid var(--border);border-radius:8px;padding:0 .6rem;font-size:1rem}
+.stepper input{width:4rem;text-align:center}
+.timer-hero{margin-top:1.25rem;background:var(--surface-2);border-radius:var(--radius);
+  padding:1.25rem 1rem;text-align:center}
+.clock{font-size:3rem;font-weight:800;letter-spacing:.02em;line-height:1.1}
+@media(min-width:640px){.clock{font-size:3.75rem}}
+.clock.running{color:var(--ember)}
+.hero-stats{display:flex;flex-wrap:wrap;justify-content:center;gap:.25rem 1.25rem;margin-top:.5rem;
+  font-size:.85rem;color:var(--dim)}
+.hero-stats strong{font-size:1.1rem}
+.panel{margin-top:1rem;background:var(--surface-2);border-radius:var(--radius);padding:.85rem}
+.panel-dashed{border:1px dashed var(--border)}
+.row-flex{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+.small{font-size:.75rem;color:var(--dim);line-height:1.6}
+.msg-ok{color:var(--gain);font-weight:700;font-size:.85rem}
+.msg-err{color:var(--loss);font-weight:700;font-size:.85rem}
+.msg-warn{color:var(--ember);font-weight:700;font-size:.8rem}
+a{color:var(--dim)}
+/* item list */
+.items-toggle{margin-top:.75rem;width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .75rem;
+  background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius);
+  padding:.65rem 1rem;text-align:left;min-height:3rem}
+.items-toggle .chev{margin-left:auto;color:var(--accent);font-weight:700;display:flex;align-items:center;gap:.25rem}
+.items-wrap{display:grid;transition:grid-template-rows .5s ease-out,opacity .5s ease-out}
+.items-inner{min-height:0;overflow:hidden}
+@media (prefers-reduced-motion:reduce){.items-wrap,.item-row{transition:none!important}}
+.items-head{display:none}
+.item-list{list-style:none;margin:.25rem 0 0;padding:0;display:grid}
+.item-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.5rem;align-items:end;
+  border-bottom:1px solid var(--border);padding:.5rem 0;
+  transition:opacity .3s ease-out,transform .3s ease-out}
+.item-name{grid-column:span 2;display:flex;align-items:flex-start;gap:.5rem;min-width:0}
+.item-value{display:flex;align-items:center;justify-content:flex-end;gap:.25rem;font-weight:700;white-space:nowrap}
+.icon-box{position:relative;display:grid;place-items:center;flex-shrink:0;border-radius:8px;
+  border:1px solid var(--border);background:#1e1e2a}
+.icon-box img{object-fit:contain}
+.icon-tier{position:absolute;right:2px;bottom:0;font-size:9px;line-height:1;font-weight:800;
+  color:#ededf3;text-shadow:0 1px 2px #000}
+.auto-note{font-size:11px;color:var(--dim);display:block;margin-top:2px}
+button.auto-note{color:var(--accent);text-decoration:underline;font-weight:700;min-height:0;padding:0;text-align:left}
+.del-btn{color:var(--dim);padding:.4rem;border-radius:8px;min-width:2.25rem}
+.mini-label{display:block;text-align:center;font-size:10px;color:var(--dim);margin-bottom:2px}
+@media(min-width:640px){
+  .mini-label{display:none}
+  .item-row{grid-template-columns:1.5fr 90px 90px 90px 100px 36px;align-items:center}
+  .item-name{grid-column:span 1;order:1}
+  .f-start{order:2}.f-end{order:3}.f-price{order:4}
+  .item-value{order:5}.del-cell{order:6;justify-self:center}
+  .items-head{display:block;font-size:.75rem;color:var(--dim);margin-top:.75rem}
+  .items-head .cols{display:grid;grid-template-columns:1.5fr 90px 90px 90px 100px 36px;gap:.5rem}
+}
+@media(min-width:1024px){
+  .item-list{grid-template-columns:1fr 1fr;column-gap:1.5rem}
+  .item-row{grid-template-columns:minmax(0,1fr) 52px 52px 68px 68px 28px;gap:.4rem}
+  .item-row .input{font-size:.85rem;padding:.4rem .3rem}
+  .items-head .cols{grid-template-columns:1fr 1fr;column-gap:1.5rem}
+  .items-head .col{display:grid;grid-template-columns:minmax(0,1fr) 52px 52px 68px 68px 28px;gap:.4rem}
+}
+@media(max-width:1023px){.items-head .col:last-child{display:none}}
+/* expenses */
+.expense{background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius);
+  padding:.85rem;margin-top:1.25rem}
+.check-line{display:flex;gap:.6rem;align-items:flex-start;cursor:pointer;margin-top:.5rem}
+.check-line input{width:1.25rem;height:1.25rem;flex-shrink:0;accent-color:var(--accent);margin-top:2px}
+.expense .input{min-width:0}
+.grid2{display:grid;gap:.75rem;margin-top:.75rem}
+@media(min-width:640px){.grid2{grid-template-columns:1fr 1fr}}
+/* records */
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-top:1rem;text-align:center}
+@media(min-width:640px){.stats{grid-template-columns:repeat(5,1fr)}}
+.stat{background:var(--surface-2);border-radius:var(--radius);padding:.75rem .5rem}
+.stat .k{font-size:.75rem;color:var(--dim)}
+.stat .v{font-size:1.15rem;font-weight:800;margin-top:.25rem}
+.farm-bars{list-style:none;margin:.5rem 0 0;padding:0;display:grid;gap:.5rem 1.5rem}
+@media(min-width:640px){.farm-bars{grid-template-columns:1fr 1fr}}
+.bar{height:.5rem;border-radius:999px;background:var(--surface-2);overflow:hidden;margin-top:.25rem}
+.bar>div{height:100%;border-radius:999px;background:var(--accent)}
+.day-band{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.1rem .75rem;
+  background:var(--accent-tint);border:1px solid var(--border);border-radius:10px;padding:.6rem .85rem}
+.day-group{margin-top:2.5rem}.day-group:first-of-type{margin-top:1.5rem}
+.session-list{list-style:none;margin:0;padding:0 .35rem;display:grid;column-gap:1.5rem}
+@media(min-width:640px){.session-list{grid-template-columns:1fr 1fr}
+  .session-item.expanded{grid-column:span 2}}
+.session-item{border-bottom:1px solid var(--border);padding:.75rem 0}
+.session-head{width:100%;display:flex;align-items:center;gap:.75rem;text-align:left;padding:0}
+.session-detail{margin-top:.5rem;background:var(--surface-2);border-radius:8px;padding:.6rem .75rem;font-size:.85rem}
+.changed-list{list-style:none;margin:0;padding:0;display:grid;gap:.25rem 1.5rem}
+@media(min-width:640px){.changed-list{grid-template-columns:1fr 1fr}}
+.changed-list li{display:flex;justify-content:space-between;align-items:center;gap:.5rem}
+.edit-form{margin-top:.5rem;border:1px solid var(--accent);background:var(--surface-2);
+  border-radius:8px;padding:.85rem;font-size:.85rem}
+.edit-rows{list-style:none;margin:.25rem 0 0;padding:0}
+.edit-rows .item-row{border-bottom:1px solid var(--border)}
+/* cheatsheet */
+.tier-badge{display:flex;align-items:center;justify-content:center;width:3rem;height:2.25rem;flex-shrink:0;
+  border-radius:8px;font-size:1rem;font-weight:800;color:#fff}
+.tier-s{background:#d4af37;color:#2a1f00}
+.cheat-row{display:flex;gap:.75rem;background:var(--surface-2);border-radius:var(--radius);padding:.75rem;margin-top:.5rem}
+.rune-list{list-style:none;margin:0;padding:0;display:grid;gap:.5rem 1rem;flex:1}
+@media(min-width:640px){.rune-list{grid-template-columns:1fr 1fr}}
+.rune-list li{display:flex;align-items:center;gap:.75rem}
+.rune-icon{width:3.5rem;height:3.5rem;flex-shrink:0;overflow:hidden;border-radius:8px;
+  border:2px solid #c9a227;background:#1e1e2a}
+.rune-icon img{width:100%;height:100%;object-fit:cover}
+.gold-box{border:2px solid #c9a227;background:var(--surface-2);border-radius:var(--radius);
+  padding:.85rem 1rem;text-align:center;margin-top:.75rem}
+.scan-grid{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.6rem}
+.scan-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.35rem;
+  border:1px dashed var(--border);background:var(--surface);border-radius:var(--radius);
+  padding:.75rem .5rem;text-align:center;min-height:6rem;width:100%}
+.scan-btn img{height:4rem;width:auto;max-width:100%;object-fit:cover;border-radius:6px;border:1px solid var(--border)}
+.scan-review{margin-top:.75rem;border:1px solid var(--border);background:var(--surface);border-radius:8px;padding:.75rem}
+.scan-list{list-style:none;margin:.5rem 0 0;padding:0;display:grid;gap:.25rem 1.25rem}
+@media(min-width:640px){.scan-list{grid-template-columns:1fr 1fr}}
+.scan-list li{display:flex;align-items:center;gap:.5rem;border-bottom:1px solid var(--border);padding:.35rem 0}
+.scan-list input[type="checkbox"]{width:1.25rem;height:1.25rem;accent-color:var(--accent);flex-shrink:0}
+footer{margin-top:2rem}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <div class="header-row">
+    <div class="title-row">
+      <h1>POE2-時給　1.0</h1>
+      <span class="credit">Twitter <a href="https://x.com/udon14196" target="_blank" rel="noreferrer">@udon14196</a></span>
+    </div>
+    <button type="button" id="theme-btn" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>ダーク</button>
+  </div>
+  <p class="sub">ファームの純利益と時給を神換算で測るツールです。記録・入力はこのブラウザの中にだけ保存され、他の人とは共有されません。ブラウザのデータを消すと記録も消えるので、大事な記録は下の「記録を書き出す」でバックアップしてください。</p>
+
+  <nav class="tabs" aria-label="タブ">
+    <button type="button" id="tab-home" aria-pressed="true">ホーム</button>
+    <button type="button" id="tab-cheat" aria-pressed="false">エクスペディション早見表</button>
+  </nav>
+
+  <div id="view-home">
+    <section class="card" aria-labelledby="tool-h">
+      <h2 id="tool-h" class="h2-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/></svg>時給計測</h2>
+      <div class="grid3">
+        <div>
+          <label class="label" for="farm-type">何のファーム？</label>
+          <select id="farm-type" class="input"></select>
+        </div>
+        <div>
+          <label class="label" for="farm-detail">詳細（島・ティア・条件など）</label>
+          <input id="farm-detail" class="input" placeholder="例: グランド島 / 黄色箱だけ" />
+        </div>
+        <div>
+          <span class="label" id="runs-label">周回数</span>
+          <div class="stepper" role="group" aria-labelledby="runs-label">
+            <button type="button" id="runs-minus" aria-label="周回数を減らす">−</button>
+            <input id="runs" class="input num" inputmode="numeric" placeholder="0" aria-label="周回数" />
+            <button type="button" id="runs-plus" aria-label="周回数を増やす">＋</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="timer-hero">
+        <div class="clock num" id="clock" aria-label="経過時間 0:00">0:00</div>
+        <div class="hero-stats num">
+          <span>純利益 <strong id="hero-net">0.00 神</strong></span>
+          <span>時給 <strong id="hero-rate">—</strong></span>
+          <span id="hero-per-run-wrap" class="hidden">1周あたり <strong id="hero-per-run"></strong></span>
+        </div>
+        <div class="row-flex" style="justify-content:center;margin-top:1rem">
+          <button type="button" class="btn btn-accent" id="timer-btn" style="padding-left:1.5rem;padding-right:1.5rem"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3l14 9-14 9z"/></svg>計測開始</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="timer-reset" aria-label="タイマーをリセット" style="min-height:2.75rem"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>リセット</button>
+        </div>
+        <div class="row-flex" style="justify-content:center;margin-top:.75rem;font-size:.75rem;color:var(--dim)">
+          <label for="manual-minutes">タイマー忘れたら分数で指定</label>
+          <input id="manual-minutes" class="input num" inputmode="decimal" placeholder="分" style="width:6rem;text-align:center" />
+        </div>
+        <p class="msg-ok hidden" id="autofill-msg" role="status" style="margin:.5rem 0 0"></p>
+      </div>
+
+      <div class="panel panel-dashed">
+        <div class="row-flex" style="justify-content:space-between">
+          <strong style="display:inline-flex;align-items:center;gap:.4rem"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--accent)"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>スクショから読み取る</strong>
+        </div>
+        <p class="small" style="margin:.35rem 0 0">カレンシー／アビスタブなどのスクショを選ぶと、このブラウザの中で個数の数字を読み取ります（画像は外に送りません）。読み取り結果は確認画面でアイテム名と対応付けてから、開始／終了個数に反映します。自動の対応付けは目安なので、反映前に必ず確認してください。複数枚まとめて選ぶと合計します。</p>
+        <div class="row-flex" style="margin-top:.6rem">
+          <label class="label" for="scan-tab" style="margin:0">タブの種類（対応付けの目安）</label>
+          <select id="scan-tab" class="input" style="width:auto">
+            <option value="currency">カレンシータブ</option>
+            <option value="abyss">アビスタブ</option>
+            <option value="other">その他（手動で対応付け）</option>
+          </select>
+        </div>
+        <input type="file" id="scan-file" accept="image/*" multiple class="hidden" aria-label="スタッシュのスクリーンショットを選ぶ" />
+        <div class="scan-grid">
+          <button type="button" class="scan-btn" id="scan-start-btn">
+            <strong style="font-size:.85rem;display:inline-flex;align-items:center;gap:.35rem"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--accent)"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>開始スクショ</strong>
+            <span class="small" id="scan-start-hint">クリックしてスクショを選ぶ</span>
+            <span class="small" id="scan-start-count" style="font-weight:700">未読み込み</span>
+          </button>
+          <button type="button" class="scan-btn" id="scan-end-btn">
+            <strong style="font-size:.85rem;display:inline-flex;align-items:center;gap:.35rem"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--accent)"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>終了スクショ</strong>
+            <span class="small" id="scan-end-hint">クリックしてスクショを選ぶ</span>
+            <span class="small" id="scan-end-count" style="font-weight:700">未読み込み</span>
+          </button>
+        </div>
+        <p class="small hidden" id="scan-progress" role="status" style="margin:.5rem 0 0;font-weight:700;color:var(--ember)"></p>
+        <p class="msg-err hidden" id="scan-error" role="alert" style="margin:.5rem 0 0"></p>
+        <p class="msg-ok hidden" id="scan-applied" role="status" style="margin:.5rem 0 0"></p>
+        <div class="scan-review hidden" id="scan-review"></div>
+      </div>
+
+      <div class="panel">
+        <div class="row-flex num" style="font-size:.85rem">
+          <strong>現在の相場</strong>
+          <span id="market-summary"></span>
+          <span class="small" id="market-meta"></span>
+          <span style="margin-left:auto" class="row-flex">
+            <a href="https://poe.ninja/poe2/economy" target="_blank" rel="noreferrer" style="font-size:.75rem;min-height:2rem;display:inline-flex;align-items:center;gap:.25rem">poe.ninja<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:.8em;height:.8em"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a>
+            <button type="button" class="btn btn-ghost btn-sm" id="market-refresh"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>相場を更新</button>
+          </span>
+        </div>
+        <p class="small" id="market-note" style="margin:.35rem 0 0"></p>
+        <p class="msg-err hidden" id="market-error" role="alert" style="margin:.35rem 0 0"></p>
+      </div>
+      <p class="msg-warn hidden" id="missing-price" style="margin:.5rem 0 0">個数が変わった行に単価が未入力のものがあります。その分は0神として計算中です。</p>
+
+      <button type="button" class="items-toggle" id="items-toggle" aria-expanded="false" aria-controls="item-list-wrap">
+        <strong>アイテム一覧</strong>
+        <span class="small num" id="items-summary"></span>
+        <span class="chev"><span id="items-toggle-label">展開する</span><span id="items-chev" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></span>
+      </button>
+      <div class="items-wrap" id="item-list-wrap" style="grid-template-rows:0fr;opacity:0">
+        <div class="items-inner">
+          <div class="items-head" aria-hidden="true"><div class="cols">
+            <div class="col"><span>アイテム</span><span style="text-align:center">開始</span><span style="text-align:center">終了</span><span style="text-align:center">単価（神）</span><span style="text-align:right">差分価値</span><span></span></div>
+            <div class="col"><span>アイテム</span><span style="text-align:center">開始</span><span style="text-align:center">終了</span><span style="text-align:center">単価（神）</span><span style="text-align:right">差分価値</span><span></span></div>
+          </div></div>
+          <ul class="item-list" id="item-list"></ul>
+          <button type="button" class="btn btn-ghost btn-sm" id="add-row" style="margin-top:.5rem;border-style:dashed"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>行を追加（タブレット・ユニークなど）</button>
+          <p class="small" style="margin:.5rem 0 0">開始個数と終了個数を入れると、差分×単価で純利益を計算します。単価は相場から自動で入ります（手で書き換えると手入力として固定されます）。</p>
+        </div>
+      </div>
+
+      <div id="expense-slot"></div>
+      <div class="num hidden" id="equation" style="display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;margin-top:1rem;font-size:.85rem;color:var(--dim)"></div>
+
+      <p class="msg-err hidden" id="finish-error" role="alert" style="margin:1rem 0 0"></p>
+      <button type="button" class="btn btn-accent hidden" id="finish-btn" style="width:100%;margin-top:1rem;font-size:1.05rem;padding:.8rem 1.5rem"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg>セッションを記録して終了</button>
+      <p class="small hidden" id="finish-note" style="text-align:center;margin:.5rem 0 0">記録すると終了個数が次のセッションの開始個数に引き継がれます。入力中の内容はこのブラウザに自動保存されるので、途中で閉じても大丈夫です。</p>
+      <p class="small" id="finish-gate" style="text-align:center;margin:1rem 0 0">終了スクショを1枚以上読み込むと、ここに「セッションを記録して終了」が表示されます。入力中の内容はこのブラウザに自動保存されるので、途中で閉じても大丈夫です。</p>
+    </section>
+
+    <section class="card" aria-labelledby="records-h">
+      <h2 id="records-h">ファーム記録</h2>
+      <div id="records-body"></div>
+      <div class="row-flex" style="margin-top:1.25rem">
+        <button type="button" class="btn btn-ghost btn-sm" id="export-btn">記録を書き出す（JSON）</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="import-btn">記録を読み込む</button>
+        <input type="file" id="import-file" accept="application/json,.json" class="hidden" aria-label="記録のJSONファイルを選ぶ" />
+        <button type="button" class="btn btn-ghost btn-sm" id="clear-btn" style="margin-left:auto;color:var(--loss)">全データを消す</button>
+      </div>
+      <p class="small" id="data-msg" role="status" style="margin:.5rem 0 0"></p>
+    </section>
+
+    <section class="card" aria-labelledby="todo-h">
+      <h2 id="todo-h" class="h2-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>次にやること</h2>
+      <ul class="todo-list" id="todo-list"></ul>
+      <form class="todo-form" id="todo-form">
+        <input class="input" id="todo-input" aria-label="新しい目標" placeholder="例: 胴装備を買い替える" />
+        <button type="submit" class="btn btn-accent" style="flex-shrink:0">追加</button>
+      </form>
+      <p class="msg-err hidden" id="todo-error" role="alert" style="margin:.5rem 0 0"></p>
+    </section>
+  </div>
+
+  <div id="view-cheat" class="hidden"></div>
+
+  <footer>
+    <p class="small">非公式のファンツールです。Path of Exile 2 は Grinding Gear Games の商標です。相場は poe.ninja 経由のカレンシー交換データ（GGG集計）を使っています。</p>
+  </footer>
+</main>
+<script>
+"use strict";
+const DATA={"ja":{"divine":["神のオーブ",["神","Divine"]],"exalted":["高貴なオーブ",["高貴","Exalted"]],"chaos":["カオスオーブ",["カオス","混沌のオーブ","Chaos"]],"regal":["王者のオーブ",["帝王のオーブ","王者","Regal"]],"vaal":["ヴァールオーブ",["ヴァールのオーブ","ヴァール","Vaal"]],"annul":["消去のオーブ",["消去","Annulment"]],"alch":["錬金術のオーブ",["錬金","Alchemy"]],"transmute":["変成のオーブ",["変質のオーブ","変成","Transmutation"]],"aug":["増強のオーブ",["増強","Augmentation"]],"chance":["可能性のオーブ",["可能性","Chance"]],"fracturing-orb":["フラクチャーオーブ",["フラクチャリングオーブ","Fracturing"]],"mirror":["カランドラの鏡",["鏡","Mirror"]],"hinekoras-lock":["ヒネコラの髪束",["ヒネコラの錠","ヒネコラのロック"]],"greater-chaos-orb":["カオスオーブ (上級)",["グレーターカオス","カオス（上級）","上級カオスオーブ","上級のカオスオーブ"]],"perfect-chaos-orb":["カオスオーブ (完全)",["パーフェクトカオス","カオス（完全）","カオスオーブ（完璧）","カオス（完璧）","完璧なカオスオーブ"]],"greater-exalted-orb":["高貴なオーブ (上級)",["グレーター高貴","高貴（上級）","上級の高貴なオーブ"]],"perfect-exalted-orb":["高貴なオーブ (完全)",["パーフェクト高貴","高貴（完全）","高貴なオーブ（完璧）","高貴（完璧）","完璧な高貴なオーブ"]],"greater-regal-orb":["王者のオーブ (上級)",["王者（上級）","上級の王者のオーブ"]],"perfect-regal-orb":["王者のオーブ (完全)",["王者（完全）","王者のオーブ（完璧）","王者（完璧）","完璧な王者のオーブ"]],"greater-orb-of-transmutation":["変成のオーブ (上級)",["変成（上級）","上級の変成のオーブ","上級変成のオーブ"]],"perfect-orb-of-transmutation":["変成のオーブ (完全)",["変成（完全）","変成のオーブ（完璧）","変成（完璧）","完璧な変成のオーブ"]],"greater-orb-of-augmentation":["増強のオーブ (上級)",["増強（上級）","上級の増強のオーブ","上級増強のオーブ"]],"perfect-orb-of-augmentation":["増強のオーブ (完全)",["増強（完全）","増強のオーブ（完璧）","増強（完璧）","完璧な増強のオーブ"]],"lesser-jewellers-orb":["宝飾職人のオーブ (見習い)",["宝飾職人のオーブ（下級）","下級宝飾職人のオーブ","宝飾（下級）","宝飾（見習い）"]],"greater-jewellers-orb":["宝飾職人のオーブ (上級)",["上級宝飾職人のオーブ","上級の宝飾職人のオーブ","宝飾（上級）"]],"perfect-jewellers-orb":["宝飾職人のオーブ (完全)",["完璧な宝飾職人のオーブ","宝飾職人のオーブ（完璧）","宝飾（完全）","宝飾（完璧）"]],"gcp":["宝石細工師のプリズム",["宝石職人のプリズム","プリズム","GCP"]],"bauble":["ガラス吹きの飾り玉",["ガラス職人の玉","ガラス玉"]],"scrap":["鎧鍛冶の端材",["鎧職人のスクラップ","スクラップ"]],"whetstone":["鍛冶屋の砥石",["砥石"]],"wisdom":["鑑定の巻物",["叡智の巻物","巻物","鑑定"]],"artificers":["熟練工のオーブ",["職人のオーブ","熟練工"]],"artificers-shard":["熟練工のシャード",["熟練工の欠片"]],"chance-shard":["可能性のシャード",["可能性の欠片"]],"regal-shard":["王者のシャード",["王者の欠片"]],"transmutation-shard":["変成のシャード",["変成の欠片"]],"ancient-infuser":["古代のインフューザー",[]],"architects-orb":["アーキテクトオーブ",["建築家のオーブ"]],"core-destabiliser":["コア不安定化装置",[]],"crystallised-corruption":["コラプトの結晶",["結晶化したコラプト"]],"etcher":["秘術師の彫刻針",["アルカニストのエッチャー"]],"orb-of-extraction":["抽出のオーブ",[]],"cryptic-key":["謎の鍵",[]],"vaal-cultivation-orb":["ヴァール培養のオーブ",[]],"vaal-siphoner":["ヴァールサイフォナー",[]],"vaal-arcanists-infuser":["ヴァールアルカニストのインフューザー",[]],"vaal-armourers-infuser":["ヴァール鎧鍛冶のインフューザー",[]],"vaal-blacksmiths-infuser":["ヴァール鍛冶屋のインフューザー",[]],"vaal-catalysing-infuser":["ヴァールカタリストのインフューザー",[]],"kopecs-orb-of-sacrifice":["コペックの生贄のオーブ",[]],"kamasas-orb-of-sacrifice":["カマサの生贄のオーブ",[]],"yaomacs-orb-of-sacrifice":["ヤオマックの生贄のオーブ",[]],"yuguls-orb-of-sacrifice":["ユグルの生贄のオーブ",[]],"expedition-logbook":["エクスペディションログブック",["ログブック","エクスペディション・ログブック","Expedition Logbook"]],"blazing-flux":["火炎フラックス",[]],"chilling-flux":["冷却フラックス",[]],"crackling-flux":["雷撃フラックス",[]],"void-flux":["虚無フラックス",[]],"perfect-flux":["パーフェクトフラックス",[]],"thaumaturgic-flux-13":["ソーマタージ・フラックス (レベル13)",[]],"thaumaturgic-flux-15":["ソーマタージ・フラックス (レベル15)",[]],"thaumaturgic-flux-16":["ソーマタージ・フラックス (レベル16)",[]],"thaumaturgic-flux-17":["ソーマタージ・フラックス (レベル17)",[]],"thaumaturgic-flux-18":["ソーマタージ・フラックス (レベル18)",[]],"thaumaturgic-flux-19":["ソーマタージ・フラックス (レベル19)",[]],"thaumaturgic-flux-20":["ソーマタージ・フラックス (レベル20)",[]],"liquid-verisium":["リキッドヴェリシウム",["液体ヴェリシウム"]],"verisium":["ヴェリシウム",[]],"exceptional-verisium":["希少なヴェリシウム",[]],"adaptive-alloy":["適応の合金",[]],"celestial-alloy":["天体の合金",[]],"cyclonic-alloy":["旋風の合金",[]],"expansive-alloy":["拡張の合金",[]],"mystic-alloy":["神秘の合金",[]],"prismatic-alloy":["プリズム合金",[]],"protective-alloy":["保護の合金",[]],"runic-alloy":["ルーンの合金",[]],"sovereign-alloy":["王権の合金",[]],"swift-alloy":["迅速の合金",[]],"the-runebinders-alloy":["ルーンバインダーの合金",[]],"the-runefathers-alloy":["ルーンファーザーの合金",[]],"transcendent-alloy":["超越の合金",[]],"revered-starlit-ore":["崇敬される星明りの鉱石",[]],"venerable-starlit-ore":["由緒ある星明りの鉱石",[]],"veridical-starlit-ore":["真実の星明りの鉱石",[]],"warding-starlit-ore":["防護の星明りの鉱石",[]],"medveds-crest-of-the-circle":["メドヴェッドの円環の紋章",[]],"olroths-crest-of-the-sun":["オルロスの太陽の紋章",[]],"uhtreds-crest-of-the-chalice":["ウートレドの聖杯の紋章",[]],"voranas-crest-of-the-scythe":["ヴォラナの黒鎌の紋章",[]],"gnawed-jawbone":["噛み切られた顎骨",[]],"gnawed-rib":["噛み切られた肋骨",[]],"gnawed-collarbone":["噛み切られた鎖骨",[]],"preserved-jawbone":["保存された顎骨",[]],"preserved-rib":["保存された肋骨",[]],"preserved-collarbone":["保存された鎖骨",[]],"preserved-cranium":["保存された頭蓋骨",[]],"ancient-jawbone":["古代の顎骨",[]],"ancient-rib":["古代の肋骨",[]],"ancient-collarbone":["古代の鎖骨",[]],"altered-collarbone":["変質した鎖骨",[]],"amanamus-gaze":["アマナムの凝視",[]],"ulamans-gaze":["ウラマンの凝視",[]],"kurgals-gaze":["クルガルの凝視",[]],"tecrods-gaze":["テクロッドの凝視",[]],"omen-of-light":["光のお告げ",["光のオーメン"]],"omen-of-abyssal-echoes":["アビスの反響のお告げ",["深淵の残響のお告げ","アビスの反響のオーメン","深淵の残響オーメン"]],"omen-of-sinistral-necromancy":["左手のネクロマンシーのお告げ",["左手のネクロマンシーのオーメン"]],"omen-of-dextral-necromancy":["右手のネクロマンシーのお告げ",["右手のネクロマンシーのオーメン"]],"omen-of-putrefaction":["腐食のお告げ",["腐食のオーメン"]],"omen-of-the-sovereign":["支配者のお告げ",["支配者のオーメン"]],"omen-of-the-liege":["君主のお告げ",["君主のオーメン"]],"omen-of-the-blackblooded":["ブラックブラッドのお告げ",["ブラックブラッドのオーメン"]]},"iconById":{"adaptive-alloy":"adaptive-alloy.webp","alch":"alch.webp","ancient-infuser":"ancient-infuser.webp","annul":"annul.webp","architects-orb":"architects-orb.webp","artificers":"artificers.webp","artificers-shard":"artificers-shard.webp","aug":"aug.webp","bauble":"bauble.webp","blazing-flux":"blazing-flux.webp","celestial-alloy":"celestial-alloy.webp","chance":"chance.webp","chance-shard":"chance-shard.webp","chaos":"chaos.webp","chilling-flux":"chilling-flux.webp","core-destabiliser":"core-destabiliser.webp","crackling-flux":"crackling-flux.webp","cryptic-key":"cryptic-key.webp","crystallised-corruption":"crystallised-corruption.webp","cyclonic-alloy":"cyclonic-alloy.webp","divine":"divine.webp","etcher":"etcher.webp","exalted":"exalted.webp","exceptional-verisium":"exceptional-verisium.webp","expansive-alloy":"expansive-alloy.webp","expedition-logbook":"expedition-logbook.webp","fracturing-orb":"fracturing-orb.webp","gcp":"gcp.webp","greater-chaos-orb":"greater-chaos-orb.webp","greater-exalted-orb":"greater-exalted-orb.webp","greater-jewellers-orb":"greater-jewellers-orb.webp","greater-orb-of-augmentation":"greater-orb-of-augmentation.webp","greater-orb-of-transmutation":"greater-orb-of-transmutation.webp","greater-regal-orb":"greater-regal-orb.webp","hinekoras-lock":"hinekoras-lock.webp","kamasas-orb-of-sacrifice":"kamasas-orb-of-sacrifice.webp","kopecs-orb-of-sacrifice":"kopecs-orb-of-sacrifice.webp","lesser-jewellers-orb":"lesser-jewellers-orb.webp","liquid-verisium":"liquid-verisium.webp","medveds-crest-of-the-circle":"medveds-crest-of-the-circle.webp","mirror":"mirror.webp","mystic-alloy":"mystic-alloy.webp","olroths-crest-of-the-sun":"olroths-crest-of-the-sun.webp","orb-of-extraction":"orb-of-extraction.webp","perfect-chaos-orb":"perfect-chaos-orb.webp","perfect-exalted-orb":"perfect-exalted-orb.webp","perfect-flux":"perfect-flux.webp","perfect-jewellers-orb":"perfect-jewellers-orb.webp","perfect-orb-of-augmentation":"perfect-orb-of-augmentation.webp","perfect-orb-of-transmutation":"perfect-orb-of-transmutation.webp","perfect-regal-orb":"perfect-regal-orb.webp","prismatic-alloy":"prismatic-alloy.webp","protective-alloy":"protective-alloy.webp","regal":"regal.webp","regal-shard":"regal-shard.webp","revered-starlit-ore":"revered-starlit-ore.webp","runic-alloy":"runic-alloy.webp","scrap":"scrap.webp","sovereign-alloy":"sovereign-alloy.webp","swift-alloy":"swift-alloy.webp","thaumaturgic-flux-13":"thaumaturgic-flux-13.webp","thaumaturgic-flux-15":"thaumaturgic-flux-15.webp","thaumaturgic-flux-16":"thaumaturgic-flux-16.webp","thaumaturgic-flux-17":"thaumaturgic-flux-17.webp","thaumaturgic-flux-18":"thaumaturgic-flux-18.webp","thaumaturgic-flux-19":"thaumaturgic-flux-19.webp","thaumaturgic-flux-20":"thaumaturgic-flux-20.webp","the-runebinders-alloy":"the-runebinders-alloy.webp","the-runefathers-alloy":"the-runefathers-alloy.webp","transcendent-alloy":"transcendent-alloy.webp","transmutation-shard":"transmutation-shard.webp","transmute":"transmute.webp","uhtreds-crest-of-the-chalice":"uhtreds-crest-of-the-chalice.webp","vaal":"vaal.webp","vaal-arcanists-infuser":"vaal-arcanists-infuser.webp","vaal-armourers-infuser":"vaal-armourers-infuser.webp","vaal-blacksmiths-infuser":"vaal-blacksmiths-infuser.webp","vaal-catalysing-infuser":"vaal-catalysing-infuser.webp","vaal-cultivation-orb":"vaal-cultivation-orb.webp","vaal-siphoner":"vaal-siphoner.webp","venerable-starlit-ore":"venerable-starlit-ore.webp","veridical-starlit-ore":"veridical-starlit-ore.webp","verisium":"verisium.webp","void-flux":"void-flux.webp","voranas-crest-of-the-scythe":"voranas-crest-of-the-scythe.webp","warding-starlit-ore":"warding-starlit-ore.webp","whetstone":"whetstone.webp","wisdom":"wisdom.webp","yaomacs-orb-of-sacrifice":"yaomacs-orb-of-sacrifice.webp","yuguls-orb-of-sacrifice":"yuguls-orb-of-sacrifice.webp","abyss-tablet":"abyss-tablet.webp","altered-collarbone":"altered-collarbone.webp","amanamus-gaze":"amanamus-gaze.webp","ancient-collarbone":"ancient-collarbone.webp","ancient-jawbone":"ancient-jawbone.webp","ancient-rib":"ancient-rib.webp","gnawed-collarbone":"gnawed-collarbone.webp","gnawed-jawbone":"gnawed-jawbone.webp","gnawed-rib":"gnawed-rib.webp","kurgals-gaze":"kurgals-gaze.webp","omen-of-abyssal-echoes":"omen-of-abyssal-echoes.webp","omen-of-dextral-necromancy":"omen-of-dextral-necromancy.webp","omen-of-light":"omen-of-light.webp","omen-of-putrefaction":"omen-of-putrefaction.webp","omen-of-sinistral-necromancy":"omen-of-sinistral-necromancy.webp","omen-of-the-blackblooded":"omen-of-the-blackblooded.webp","omen-of-the-liege":"omen-of-the-liege.webp","omen-of-the-sovereign":"omen-of-the-sovereign.webp","preserved-collarbone":"preserved-collarbone.webp","preserved-cranium":"preserved-cranium.webp","preserved-jawbone":"preserved-jawbone.webp","preserved-rib":"preserved-rib.webp","tecrods-gaze":"tecrods-gaze.webp","ulamans-gaze":"ulamans-gaze.webp"},"iconByName":{"適応の合金":"adaptive-alloy.webp","adaptivealloy":"adaptive-alloy.webp","錬金術のオーブ":"alch.webp","orbofalchemy":"alch.webp","錬金":"alch.webp","alchemy":"alch.webp","古代のインフューザー":"ancient-infuser.webp","ancientinfuser":"ancient-infuser.webp","消去のオーブ":"annul.webp","orbofannulment":"annul.webp","消去":"annul.webp","annulment":"annul.webp","アーキテクトオーブ":"architects-orb.webp","architectsorb":"architects-orb.webp","建築家のオーブ":"architects-orb.webp","熟練工のオーブ":"artificers.webp","artificersorb":"artificers.webp","職人のオーブ":"artificers.webp","熟練工":"artificers.webp","熟練工のシャード":"artificers-shard.webp","artificersshard":"artificers-shard.webp","熟練工の欠片":"artificers-shard.webp","増強のオーブ":"aug.webp","orbofaugmentation":"aug.webp","増強":"aug.webp","augmentation":"aug.webp","ガラス吹きの飾り玉":"bauble.webp","glassblowersbauble":"bauble.webp","ガラス職人の玉":"bauble.webp","ガラス玉":"bauble.webp","火炎フラックス":"blazing-flux.webp","blazingflux":"blazing-flux.webp","天体の合金":"celestial-alloy.webp","celestialalloy":"celestial-alloy.webp","可能性のオーブ":"chance.webp","orbofchance":"chance.webp","可能性":"chance.webp","chance":"chance.webp","可能性のシャード":"chance-shard.webp","chanceshard":"chance-shard.webp","可能性の欠片":"chance-shard.webp","カオスオーブ":"chaos.webp","chaosorb":"chaos.webp","カオス":"chaos.webp","混沌のオーブ":"chaos.webp","chaos":"chaos.webp","冷却フラックス":"chilling-flux.webp","chillingflux":"chilling-flux.webp","コア不安定化装置":"core-destabiliser.webp","coredestabiliser":"core-destabiliser.webp","雷撃フラックス":"crackling-flux.webp","cracklingflux":"crackling-flux.webp","謎の鍵":"cryptic-key.webp","cryptickey":"cryptic-key.webp","コラプトの結晶":"crystallised-corruption.webp","crystallisedcorruption":"crystallised-corruption.webp","結晶化したコラプト":"crystallised-corruption.webp","旋風の合金":"cyclonic-alloy.webp","cyclonicalloy":"cyclonic-alloy.webp","神のオーブ":"divine.webp","divineorb":"divine.webp","神":"divine.webp","divine":"divine.webp","秘術師の彫刻針":"etcher.webp","arcanistsetcher":"etcher.webp","アルカニストのエッチャー":"etcher.webp","高貴なオーブ":"exalted.webp","exaltedorb":"exalted.webp","高貴":"exalted.webp","exalted":"exalted.webp","希少なヴェリシウム":"exceptional-verisium.webp","exceptionalverisium":"exceptional-verisium.webp","拡張の合金":"expansive-alloy.webp","expansivealloy":"expansive-alloy.webp","エクスペディションログブック":"expedition-logbook.webp","expeditionlogbook":"expedition-logbook.webp","ログブック":"expedition-logbook.webp","フラクチャーオーブ":"fracturing-orb.webp","fracturingorb":"fracturing-orb.webp","フラクチャリングオーブ":"fracturing-orb.webp","fracturing":"fracturing-orb.webp","宝石細工師のプリズム":"gcp.webp","gemcuttersprism":"gcp.webp","宝石職人のプリズム":"gcp.webp","プリズム":"gcp.webp","gcp":"gcp.webp","カオスオーブ上級":"greater-chaos-orb.webp","greaterchaosorb":"greater-chaos-orb.webp","グレーターカオス":"greater-chaos-orb.webp","カオス上級":"greater-chaos-orb.webp","上級カオスオーブ":"greater-chaos-orb.webp","上級のカオスオーブ":"greater-chaos-orb.webp","高貴なオーブ上級":"greater-exalted-orb.webp","greaterexaltedorb":"greater-exalted-orb.webp","グレーター高貴":"greater-exalted-orb.webp","高貴上級":"greater-exalted-orb.webp","上級の高貴なオーブ":"greater-exalted-orb.webp","宝飾職人のオーブ上級":"greater-jewellers-orb.webp","greaterjewellersorb":"greater-jewellers-orb.webp","上級宝飾職人のオーブ":"greater-jewellers-orb.webp","上級の宝飾職人のオーブ":"greater-jewellers-orb.webp","宝飾上級":"greater-jewellers-orb.webp","増強のオーブ上級":"greater-orb-of-augmentation.webp","greaterorbofaugmentation":"greater-orb-of-augmentation.webp","増強上級":"greater-orb-of-augmentation.webp","上級の増強のオーブ":"greater-orb-of-augmentation.webp","上級増強のオーブ":"greater-orb-of-augmentation.webp","変成のオーブ上級":"greater-orb-of-transmutation.webp","greaterorboftransmutation":"greater-orb-of-transmutation.webp","変成上級":"greater-orb-of-transmutation.webp","上級の変成のオーブ":"greater-orb-of-transmutation.webp","上級変成のオーブ":"greater-orb-of-transmutation.webp","王者のオーブ上級":"greater-regal-orb.webp","greaterregalorb":"greater-regal-orb.webp","王者上級":"greater-regal-orb.webp","上級の王者のオーブ":"greater-regal-orb.webp","ヒネコラの髪束":"hinekoras-lock.webp","hinekoraslock":"hinekoras-lock.webp","ヒネコラの錠":"hinekoras-lock.webp","ヒネコラのロック":"hinekoras-lock.webp","カマサの生贄のオーブ":"kamasas-orb-of-sacrifice.webp","kamasasorbofsacrifice":"kamasas-orb-of-sacrifice.webp","コペックの生贄のオーブ":"kopecs-orb-of-sacrifice.webp","kopecsorbofsacrifice":"kopecs-orb-of-sacrifice.webp","宝飾職人のオーブ見習い":"lesser-jewellers-orb.webp","lesserjewellersorb":"lesser-jewellers-orb.webp","宝飾職人のオーブ下級":"lesser-jewellers-orb.webp","下級宝飾職人のオーブ":"lesser-jewellers-orb.webp","宝飾下級":"lesser-jewellers-orb.webp","宝飾見習い":"lesser-jewellers-orb.webp","リキッドヴェリシウム":"liquid-verisium.webp","liquidverisium":"liquid-verisium.webp","液体ヴェリシウム":"liquid-verisium.webp","メドヴェッドの円環の紋章":"medveds-crest-of-the-circle.webp","medvedscrestofthecircle":"medveds-crest-of-the-circle.webp","カランドラの鏡":"mirror.webp","mirrorofkalandra":"mirror.webp","鏡":"mirror.webp","mirror":"mirror.webp","神秘の合金":"mystic-alloy.webp","mysticalloy":"mystic-alloy.webp","オルロスの太陽の紋章":"olroths-crest-of-the-sun.webp","olrothscrestofthesun":"olroths-crest-of-the-sun.webp","抽出のオーブ":"orb-of-extraction.webp","orbofextraction":"orb-of-extraction.webp","カオスオーブ完全":"perfect-chaos-orb.webp","perfectchaosorb":"perfect-chaos-orb.webp","パーフェクトカオス":"perfect-chaos-orb.webp","カオス完全":"perfect-chaos-orb.webp","カオスオーブ完璧":"perfect-chaos-orb.webp","カオス完璧":"perfect-chaos-orb.webp","完璧なカオスオーブ":"perfect-chaos-orb.webp","高貴なオーブ完全":"perfect-exalted-orb.webp","perfectexaltedorb":"perfect-exalted-orb.webp","パーフェクト高貴":"perfect-exalted-orb.webp","高貴完全":"perfect-exalted-orb.webp","高貴なオーブ完璧":"perfect-exalted-orb.webp","高貴完璧":"perfect-exalted-orb.webp","完璧な高貴なオーブ":"perfect-exalted-orb.webp","パーフェクトフラックス":"perfect-flux.webp","perfectflux":"perfect-flux.webp","宝飾職人のオーブ完全":"perfect-jewellers-orb.webp","perfectjewellersorb":"perfect-jewellers-orb.webp","完璧な宝飾職人のオーブ":"perfect-jewellers-orb.webp","宝飾完全":"perfect-jewellers-orb.webp","宝飾職人のオーブ完璧":"perfect-jewellers-orb.webp","宝飾完璧":"perfect-jewellers-orb.webp","増強のオーブ完全":"perfect-orb-of-augmentation.webp","perfectorbofaugmentation":"perfect-orb-of-augmentation.webp","増強完全":"perfect-orb-of-augmentation.webp","増強のオーブ完璧":"perfect-orb-of-augmentation.webp","増強完璧":"perfect-orb-of-augmentation.webp","完璧な増強のオーブ":"perfect-orb-of-augmentation.webp","変成のオーブ完全":"perfect-orb-of-transmutation.webp","perfectorboftransmutation":"perfect-orb-of-transmutation.webp","変成完全":"perfect-orb-of-transmutation.webp","変成のオーブ完璧":"perfect-orb-of-transmutation.webp","変成完璧":"perfect-orb-of-transmutation.webp","完璧な変成のオーブ":"perfect-orb-of-transmutation.webp","王者のオーブ完全":"perfect-regal-orb.webp","perfectregalorb":"perfect-regal-orb.webp","王者完全":"perfect-regal-orb.webp","王者のオーブ完璧":"perfect-regal-orb.webp","王者完璧":"perfect-regal-orb.webp","完璧な王者のオーブ":"perfect-regal-orb.webp","プリズム合金":"prismatic-alloy.webp","prismaticalloy":"prismatic-alloy.webp","保護の合金":"protective-alloy.webp","protectivealloy":"protective-alloy.webp","王者のオーブ":"regal.webp","regalorb":"regal.webp","帝王のオーブ":"regal.webp","王者":"regal.webp","regal":"regal.webp","王者のシャード":"regal-shard.webp","regalshard":"regal-shard.webp","王者の欠片":"regal-shard.webp","崇敬される星明りの鉱石":"revered-starlit-ore.webp","reveredstarlitore":"revered-starlit-ore.webp","ルーンの合金":"runic-alloy.webp","runicalloy":"runic-alloy.webp","鎧鍛冶の端材":"scrap.webp","armourersscrap":"scrap.webp","鎧職人のスクラップ":"scrap.webp","スクラップ":"scrap.webp","王権の合金":"sovereign-alloy.webp","sovereignalloy":"sovereign-alloy.webp","迅速の合金":"swift-alloy.webp","swiftalloy":"swift-alloy.webp","ソーマタージフラックスレベル13":"thaumaturgic-flux-13.webp","thaumaturgicfluxlevel13":"thaumaturgic-flux-13.webp","ソーマタージフラックスレベル15":"thaumaturgic-flux-15.webp","thaumaturgicfluxlevel15":"thaumaturgic-flux-15.webp","ソーマタージフラックスレベル16":"thaumaturgic-flux-16.webp","thaumaturgicfluxlevel16":"thaumaturgic-flux-16.webp","ソーマタージフラックスレベル17":"thaumaturgic-flux-17.webp","thaumaturgicfluxlevel17":"thaumaturgic-flux-17.webp","ソーマタージフラックスレベル18":"thaumaturgic-flux-18.webp","thaumaturgicfluxlevel18":"thaumaturgic-flux-18.webp","ソーマタージフラックスレベル19":"thaumaturgic-flux-19.webp","thaumaturgicfluxlevel19":"thaumaturgic-flux-19.webp","ソーマタージフラックスレベル20":"thaumaturgic-flux-20.webp","thaumaturgicfluxlevel20":"thaumaturgic-flux-20.webp","ルーンバインダーの合金":"the-runebinders-alloy.webp","therunebindersalloy":"the-runebinders-alloy.webp","ルーンファーザーの合金":"the-runefathers-alloy.webp","therunefathersalloy":"the-runefathers-alloy.webp","超越の合金":"transcendent-alloy.webp","transcendentalloy":"transcendent-alloy.webp","変成のシャード":"transmutation-shard.webp","transmutationshard":"transmutation-shard.webp","変成の欠片":"transmutation-shard.webp","変成のオーブ":"transmute.webp","orboftransmutation":"transmute.webp","変質のオーブ":"transmute.webp","変成":"transmute.webp","transmutation":"transmute.webp","ウートレドの聖杯の紋章":"uhtreds-crest-of-the-chalice.webp","uhtredscrestofthechalice":"uhtreds-crest-of-the-chalice.webp","ヴァールオーブ":"vaal.webp","vaalorb":"vaal.webp","ヴァールのオーブ":"vaal.webp","ヴァール":"vaal.webp","vaal":"vaal.webp","ヴァールアルカニストのインフューザー":"vaal-arcanists-infuser.webp","vaalarcanistsinfuser":"vaal-arcanists-infuser.webp","ヴァール鎧鍛冶のインフューザー":"vaal-armourers-infuser.webp","vaalarmourersinfuser":"vaal-armourers-infuser.webp","ヴァール鍛冶屋のインフューザー":"vaal-blacksmiths-infuser.webp","vaalblacksmithsinfuser":"vaal-blacksmiths-infuser.webp","ヴァールカタリストのインフューザー":"vaal-catalysing-infuser.webp","vaalcatalysinginfuser":"vaal-catalysing-infuser.webp","ヴァール培養のオーブ":"vaal-cultivation-orb.webp","vaalcultivationorb":"vaal-cultivation-orb.webp","ヴァールサイフォナー":"vaal-siphoner.webp","vaalsiphoner":"vaal-siphoner.webp","由緒ある星明りの鉱石":"venerable-starlit-ore.webp","venerablestarlitore":"venerable-starlit-ore.webp","真実の星明りの鉱石":"veridical-starlit-ore.webp","veridicalstarlitore":"veridical-starlit-ore.webp","ヴェリシウム":"verisium.webp","verisium":"verisium.webp","虚無フラックス":"void-flux.webp","voidflux":"void-flux.webp","ヴォラナの黒鎌の紋章":"voranas-crest-of-the-scythe.webp","voranascrestofthescythe":"voranas-crest-of-the-scythe.webp","防護の星明りの鉱石":"warding-starlit-ore.webp","wardingstarlitore":"warding-starlit-ore.webp","鍛冶屋の砥石":"whetstone.webp","blacksmithswhetstone":"whetstone.webp","砥石":"whetstone.webp","鑑定の巻物":"wisdom.webp","scrollofwisdom":"wisdom.webp","叡智の巻物":"wisdom.webp","巻物":"wisdom.webp","鑑定":"wisdom.webp","ヤオマックの生贄のオーブ":"yaomacs-orb-of-sacrifice.webp","yaomacsorbofsacrifice":"yaomacs-orb-of-sacrifice.webp","ユグルの生贄のオーブ":"yuguls-orb-of-sacrifice.webp","yugulsorbofsacrifice":"yuguls-orb-of-sacrifice.webp","アビスの石板":"abyss-tablet.webp","abysstablet":"abyss-tablet.webp","アビスタブレット":"abyss-tablet.webp","変質した鎖骨":"altered-collarbone.webp","alteredcollarbone":"altered-collarbone.webp","アマナムの凝視":"amanamus-gaze.webp","amanamusgaze":"amanamus-gaze.webp","古代の鎖骨":"ancient-collarbone.webp","ancientcollarbone":"ancient-collarbone.webp","古代の顎骨":"ancient-jawbone.webp","ancientjawbone":"ancient-jawbone.webp","古代の肋骨":"ancient-rib.webp","ancientrib":"ancient-rib.webp","噛み切られた鎖骨":"gnawed-collarbone.webp","gnawedcollarbone":"gnawed-collarbone.webp","噛み切られた顎骨":"gnawed-jawbone.webp","gnawedjawbone":"gnawed-jawbone.webp","噛み切られた肋骨":"gnawed-rib.webp","gnawedrib":"gnawed-rib.webp","クルガルの凝視":"kurgals-gaze.webp","kurgalsgaze":"kurgals-gaze.webp","アビスの反響のお告げ":"omen-of-abyssal-echoes.webp","omenofabyssalechoes":"omen-of-abyssal-echoes.webp","深淵の残響のお告げ":"omen-of-abyssal-echoes.webp","アビスの反響のオーメン":"omen-of-abyssal-echoes.webp","深淵の残響オーメン":"omen-of-abyssal-echoes.webp","右手のネクロマンシーのお告げ":"omen-of-dextral-necromancy.webp","omenofdextralnecromancy":"omen-of-dextral-necromancy.webp","右手のネクロマンシーのオーメン":"omen-of-dextral-necromancy.webp","光のお告げ":"omen-of-light.webp","omenoflight":"omen-of-light.webp","光のオーメン":"omen-of-light.webp","腐食のお告げ":"omen-of-putrefaction.webp","omenofputrefaction":"omen-of-putrefaction.webp","腐食のオーメン":"omen-of-putrefaction.webp","左手のネクロマンシーのお告げ":"omen-of-sinistral-necromancy.webp","omenofsinistralnecromancy":"omen-of-sinistral-necromancy.webp","左手のネクロマンシーのオーメン":"omen-of-sinistral-necromancy.webp","ブラックブラッドのお告げ":"omen-of-the-blackblooded.webp","omenoftheblackblooded":"omen-of-the-blackblooded.webp","ブラックブラッドのオーメン":"omen-of-the-blackblooded.webp","君主のお告げ":"omen-of-the-liege.webp","omenoftheliege":"omen-of-the-liege.webp","君主のオーメン":"omen-of-the-liege.webp","支配者のお告げ":"omen-of-the-sovereign.webp","omenofthesovereign":"omen-of-the-sovereign.webp","支配者のオーメン":"omen-of-the-sovereign.webp","保存された鎖骨":"preserved-collarbone.webp","preservedcollarbone":"preserved-collarbone.webp","保存された頭蓋骨":"preserved-cranium.webp","preservedcranium":"preserved-cranium.webp","保存された顎骨":"preserved-jawbone.webp","preservedjawbone":"preserved-jawbone.webp","保存された肋骨":"preserved-rib.webp","preservedrib":"preserved-rib.webp","テクロッドの凝視":"tecrods-gaze.webp","tecrodsgaze":"tecrods-gaze.webp","ウラマンの凝視":"ulamans-gaze.webp","ulamansgaze":"ulamans-gaze.webp"},"market":{"league":"Conquerors of Wraeclast","fetchedAt":1797571679924,"chaosPerDivine":21.94426157559798,"exaltedPerDivine":251.130085384229,"items":[["chaos","Chaos Orb","カレンシー",0.04557,113933.0],["divine","Divine Orb","カレンシー",1.0,113933.0],["exalted","Exalted Orb","カレンシー",0.003982,13108.0],["hinekoras-lock","Hinekora's Lock","カレンシー",322.0,13095.0],["ataluis-bloodletting","Atalui's Bloodletting","リネージュ",36.92,12583.0],["omen-of-light","Omen of Light","オーメン",8.86,12121.0],["mirror","Mirror of Kalandra","カレンシー",1144.0,11062.0],["voranas-siege","Vorana's Siege","リネージュ",21.98,8895.0],["omen-of-abyssal-echoes","Omen of Abyssal Echoes","オーメン",2.8,8636.0],["omen-of-whittling","Omen of Whittling","オーメン",2.67,8493.0],["atziris-communion","Atziri's Communion","リネージュ",113.0,7834.0],["perfect-jewellers-orb","Perfect Jeweller's Orb","カレンシー",0.7505,5493.0],["aldurs-legacy","Aldur's Legacy","ルーン",37.29,5302.0],["perfect-exalted-orb","Perfect Exalted Orb","カレンシー",1.62,4792.0],["ancient-jawbone","Ancient Jawbone","アビス",3.52,3739.0],["uul-netols-embrace","Uul-Netol's Embrace","リネージュ",139.4,3508.0],["perfect-chaos-orb","Perfect Chaos Orb","カレンシー",1.62,3496.0],["auric-gold","Auric Gold","フォージマーク",1.76,3466.0],["annul","Orb of Annulment","カレンシー",0.1966,3450.0],["zerphis-infamy","Zerphi's Infamy","リネージュ",11.47,3328.0],["rakiatas-flow","Rakiata's Flow","リネージュ",22.71,3252.0],["incurable-hide","Incurable Hide","フォージマーク",0.4796,3182.0],["sanguine-iron","Sanguine Iron","フォージマーク",0.9475,3104.0],["concentrated-liquid-isolation","Concentrated Liquid Isolation","液体の感情",8.57,2748.0],["diallas-desire","Dialla's Desire","リネージュ",56.7,2599.0],["rigwalds-ferocity","Rigwald's Ferocity","リネージュ",40.96,2471.0],["perfect-orb-of-augmentation","Perfect Orb of Augmentation","カレンシー",0.1949,2444.0],["khatals-rejuvenation","Khatal's Rejuvenation","リネージュ",13.15,2428.0],["fracturing-orb","Fracturing Orb","カレンシー",1.8,2319.0],["silas-hunger","Silas' Hunger","リネージュ",88.37,2224.0],["greater-chaos-orb","Greater Chaos Orb","カレンシー",0.13,2140.0],["perfect-flux","Perfect Flux","エクスペディション",8.61,2021.0],["uncut-skill-gem-20","Uncut Skill Gem (Level 20)","未カットジェム",2.87,2017.0],["medveds-felling","Medved's Felling","リネージュ",8.61,1985.0],["head-of-the-king","Head of the King","フラグメント",1.58,1972.0],["omen-of-sinistral-erasure","Omen of Sinistral Erasure","オーメン",3.43,1740.0],["omen-of-dextral-erasure","Omen of Dextral Erasure","オーメン",3.49,1702.0],["kulemaks-invitation","Kulemak's Invitation","フラグメント",1.88,1600.0],["breachlord-sac","Breachlord Sac","フラグメント",5.45,1526.0],["ancient-rib","Ancient Rib","アビス",1.43,1524.0],["an-audience-with-the-king","An Audience with the King","フラグメント",1.32,1520.0],["omen-of-sinistral-annulment","Omen of Sinistral Annulment","オーメン",3.01,1503.0],["omen-of-dextral-annulment","Omen of Dextral Annulment","オーメン",3.16,1429.0],["her-declaration","Her Declaration","リネージュ",41.48,1383.0],["ancient-crisis-fragment","Ancient Crisis Fragment","フラグメント",1.94,1351.0],["weathered-crisis-fragment","Weathered Crisis Fragment","フラグメント",1.95,1342.0],["raven-touched-shard","Raven-Touched Shard","ソウルコア",66.34,1338.0],["ancient-collarbone","Ancient Collarbone","アビス",1.6,1328.0],["faded-crisis-fragment","Faded Crisis Fragment","フラグメント",1.85,1321.0],["preserved-collarbone","Preserved Collarbone","アビス",0.2974,1296.0],["seviras-second-signet","Sevira's Second Signet","フラグメント",2.6,1197.0],["seviras-third-signet","Sevira's Third Signet","フラグメント",2.66,1189.0],["sovereign-iron","Sovereign Iron","フォージマーク",3.97,1180.0],["omen-of-sinistral-necromancy","Omen of Sinistral Necromancy","オーメン",0.3489,1110.0],["tuls-stillness","Tul's Stillness","リネージュ",22.06,1099.0],["concentrated-liquid-suffering","Concentrated Liquid Suffering","液体の感情",2.57,1066.0],["eternal-gold","Eternal Gold","フォージマーク",3.94,1057.0],["ravens-reflection","Raven's Reflection","フラグメント",3.07,1052.0],["seviras-first-signet","Sevira's First Signet","フラグメント",1.98,960.7],["bloodvial-of-komaki","Bloodvial of Komaki","フォージマーク",0.7692,942.6],["greater-exalted-orb","Greater Exalted Orb","カレンシー",0.05771,941.0],["masterwork-rune","Masterwork Rune","ルーン",0.4214,916.7],["undying-hide","Undying Hide","フォージマーク",4.36,916.2],["simulacrum","Simulacrum","フラグメント",7.84,914.8],["bloodvial-of-sevira","Bloodvial of Sevira","フォージマーク",0.7351,878.6],["seraphs-heart","Seraph's Heart","リネージュ",78.67,826.0],["origin-spark","Origin Spark","フラグメント",1.64,817.2],["concentrated-liquid-fear","Concentrated Liquid Fear","液体の感情",0.8735,800.1],["reaver-catalyst","Reaver Catalyst","触媒",0.2389,781.6],["origin-core","Origin Core","フラグメント",2.85,762.8],["tecrods-gaze","Tecrod's Gaze","アビス",10.51,692.2],["seviras-devotion","Sevira's Devotion","リネージュ",7.4,682.3],["perfect-orb-of-transmutation","Perfect Orb of Transmutation","カレンシー",0.09726,654.0],["perfect-essence-of-battle","Perfect Essence of Battle","エッセンス",0.356,621.1],["xophs-pyre","Xoph's Pyre","リネージュ",16.9,614.0],["omen-of-amelioration","Omen of Amelioration","オーメン",0.166,604.8],["uhtreds-augury","Uhtred's Augury","リネージュ",13.79,602.3],["expedition-logbook","Expedition Logbook","エクスペディション",0.1766,595.3],["scrap","Armourer's Scrap","カレンシー",0.008746,590.0],["omen-of-chance","Omen of Chance","オーメン",6.78,545.5],["vaal-cultivation-orb","Vaal Cultivation Orb","カレンシー",0.6762,518.4],["liquid-verisium","Liquid Verisium","ヴェリシウム",0.08109,516.0],["eshs-radiance","Esh's Radiance","リネージュ",11.74,512.7],["sibilant-catalyst","Sibilant Catalyst","触媒",0.1489,496.9],["omen-of-dextral-crystallisation","Omen of Dextral Crystallisation","オーメン",0.3623,473.5],["jiquanis-soul-core-of-radiance","Jiquani's Soul Core of Radiance","ソウルコア",8.99,465.8],["xophs-catalyst","Xoph's Catalyst","触媒",0.08159,446.7],["chance","Orb of Chance","カレンシー",0.04717,445.5],["amanamus-gaze","Amanamu's Gaze","アビス",7.83,442.5],["idol-of-sirrius","Idol of Sirrius","アイドル",2.35,433.4],["uncut-spirit-gem-20","Uncut Spirit Gem (Level 20)","未カットジェム",2.44,427.5],["jiquanis-thesis","Jiquani's Thesis","ソウルコア",56.62,424.7],["origin-cradle","Origin Cradle","フラグメント",0.8048,420.4],["vaal-blacksmiths-infuser","Vaal Blacksmith's Infuser","カレンシー",0.5623,403.9],["astrids-creativity","Astrid's Creativity","ルーン",0.8708,398.4],["essence-of-hysteria","Essence of Hysteria","エッセンス",1.49,398.2],["simulacrum-splinter","Simulacrum Splinter","フラグメント",0.02365,383.6],["crystallised-corruption","Crystallised Corruption","カレンシー",0.5833,373.5],["rabbit-idol","Rabbit Idol","アイドル",1.66,364.6],["vaal","Vaal Orb","カレンシー",0.009173,361.8],["architects-orb","Architect's Orb","カレンシー",0.511,346.9],["uhtreds-saga","Uhtred's Saga","オーメン",0.4349,335.5],["soul-core-of-tacati","Soul Core of Tacati","ソウルコア",0.2492,333.3],["perfect-regal-orb","Perfect Regal Orb","カレンシー",0.1197,325.8],["gcp","Gemcutter's Prism","カレンシー",0.01358,322.1],["bloodvial-of-eldra","Bloodvial of Eldra","フォージマーク",0.2536,285.6],["potent-liquid-ferocity","Potent Liquid Ferocity","液体の感情",1.1,282.7],["opilotis-soul-core-of-assault","Opiloti's Soul Core of Assault","ソウルコア",5.57,270.3],["omen-of-putrefaction","Omen of Putrefaction","オーメン",0.1561,267.6],["omen-of-dextral-exaltation","Omen of Dextral Exaltation","オーメン",0.07704,259.6],["idol-of-ralakesh","Idol of Ralakesh","アイドル",1.67,259.5],["perfect-iron-rune","Perfect Iron Rune","ルーン",0.8927,250.6],["preserved-rib","Preserved Rib","アビス",0.04639,249.0],["omen-of-dextral-necromancy","Omen of Dextral Necromancy","オーメン",0.1059,247.8],["eshs-catalyst","Esh's Catalyst","触媒",0.05436,246.3],["vaal-armourers-infuser","Vaal Armourer's Infuser","カレンシー",0.1894,242.2],["omen-of-greater-exaltation","Omen of Greater Exaltation","オーメン",0.03374,241.2],["soul-core-of-azcapa","Soul Core of Azcapa","ソウルコア",1.17,241.2],["alch","Orb of Alchemy","カレンシー",0.004676,240.7],["uhtreds-exodus","Uhtred's Exodus","リネージュ",19.62,238.7],["liquid-despair","Liquid Despair","液体の感情",0.274,237.8],["whetstone","Blacksmith's Whetstone","カレンシー",0.007192,234.0],["uncut-support-gem-5","Uncut Support Gem (Level 5)","未カットジェム",0.01807,225.5],["tuls-catalyst","Tul's Catalyst","触媒",0.04766,221.3],["greater-essence-of-opulence","Greater Essence of Opulence","エッセンス",0.18,219.7],["orb-of-extraction","Orb of Extraction","カレンシー",1.04,215.8],["uhtreds-omen","Uhtred's Omen","リネージュ",3.87,210.0],["verisium","Verisium","ヴェリシウム",9.791e-05,207.2],["mórrigans-insight","Mórrigan's Insight","リネージュ",3.81,206.2],["omen-of-sinistral-crystallisation","Omen of Sinistral Crystallisation","オーメン",0.1805,197.9],["breachstone","Breachstone","触媒",0.4627,191.0],["breachlords-amalgam","Breachlord's Amalgam","リネージュ",5.48,187.3],["greater-iron-rune","Greater Iron Rune","ルーン",0.02666,185.9],["vaal-catalysing-infuser","Vaal Catalysing Infuser","カレンシー",0.8615,179.1],["emergent-vigour","Emergent Vigour","ルーン",13.95,179.0],["call-of-the-shadows","Call of the Shadows","フラグメント",0.05254,175.0],["cowardly-fate","Cowardly Fate","フラグメント",0.3478,169.9],["jiquanis-soul-core-of-severing","Jiquani's Soul Core of Severing","ソウルコア",3.77,167.2],["omen-of-bartering","Omen of Bartering","オーメン",0.03754,166.0],["tzamotos-soul-core-of-ferocity","Tzamoto's Soul Core of Ferocity","ソウルコア",1.47,163.2],["deadly-fate","Deadly Fate","フラグメント",0.3047,148.4],["soul-core-of-quipolatl","Soul Core of Quipolatl","ソウルコア",0.3934,147.1],["core-destabiliser","Core Destabiliser","カレンシー",0.2747,144.4],["victorious-fate","Victorious Fate","フラグメント",0.2785,142.7],["dominus-grasp","Dominus' Grasp","リネージュ",0.2946,133.3],["preserved-cranium","Preserved Cranium","アビス",0.1407,124.1],["greater-rune-of-alacrity","Greater Rune of Alacrity","ルーン",2.54,123.7],["carved-majesty","Carved Majesty","アイドル",8.04,119.3],["farruls-rune-of-the-chase","Farrul's Rune of the Chase","ルーン",0.1935,114.4],["guatelitzis-thesis","Guatelitzi's Thesis","ソウルコア",21.9,113.2],["uruks-smelting","Uruk's Smelting","リネージュ",0.1768,109.2],["flesh-catalyst","Flesh Catalyst","触媒",0.02099,108.8],["altered-collarbone","Altered Collarbone","アビス",0.5672,107.8],["potent-liquid-melancholy","Potent Liquid Melancholy","液体の感情",0.1877,106.9],["uncut-skill-gem-19","Uncut Skill Gem (Level 19)","未カットジェム",0.0788,102.0],["lundaras-gale","Lundara's Gale","リネージュ",1.78,98.65],["chayulas-catalyst","Chayula's Catalyst","触媒",0.0416,97.94],["greater-jewellers-orb","Greater Jeweller's Orb","カレンシー",0.01463,97.54],["soul-core-of-jiquani","Soul Core of Jiquani","ソウルコア",0.2954,96.15],["omen-of-catalysing-exaltation","Omen of Catalysing Exaltation","オーメン",0.08564,91.06],["liquid-disgust","Liquid Disgust","液体の感情",0.09243,87.03],["raw-bloodstone","Raw Bloodstone","フォージマーク",0.1618,83.88],["regal","Regal Orb","カレンシー",0.003594,83.1],["omen-of-the-blessed","Omen of the Blessed","オーメン",0.1433,82.74],["kolrs-hunt","Kolr's Hunt","ルーン",0.3402,81.13],["preserved-jawbone","Preserved Jawbone","アビス",0.01709,79.92],["doedres-undoing","Doedre's Undoing","リネージュ",0.4603,78.09],["uncut-spirit-gem-19","Uncut Spirit Gem (Level 19)","未カットジェム",0.1177,77.94],["idol-of-eeshta","Idol of Eeshta","アイドル",0.6452,77.31],["greater-rune-of-leadership","Greater Rune of Leadership","ルーン",1.37,76.58],["hedgewitch-assandras-rune-of-wisdom","Hedgewitch Assandra's Rune of Wisdom","ルーン",0.1485,72.6],["olroths-saga","Olroth's Saga","オーメン",0.1686,72.35],["perfect-body-rune","Perfect Body Rune","ルーン",1.01,71.87],["void-flux","Void Flux","エクスペディション",0.1532,70.57],["soul-core-of-citaqualotl","Soul Core of Citaqualotl","ソウルコア",0.106,70.46],["bauble","Glassblower's Bauble","カレンシー",0.01011,68.6],["breachlords-rift","Breachlord's Rift","リネージュ",4.31,68.17],["necrotic-catalyst","Necrotic Catalyst","触媒",0.03128,67.17],["bloodvial-of-rithva","Bloodvial of Rithva","フォージマーク",0.09605,67.12],["countess-seskes-rune-of-archery","Countess Seske's Rune of Archery","ルーン",0.1781,65.14],["omen-of-sinistral-exaltation","Omen of Sinistral Exaltation","オーメン",0.03124,64.07],["celestial-alloy","Celestial Alloy","ヴェリシウム",0.3107,63.12],["essence-of-the-breach","Essence of the Breach","エッセンス",0.1547,62.41],["kaoms-madness","Kaom's Madness","リネージュ",0.3501,61.85],["emergent-possibility","Emergent Possibility","ルーン",5.52,61.67],["uul-netols-catalyst","Uul-Netol's Catalyst","触媒",0.01955,59.81],["neural-catalyst","Neural Catalyst","触媒",0.01384,57.11],["tangmazus-reliquary-key","Tangmazu's Reliquary Key","フラグメント",24.43,57.0],["sovereign-alloy","Sovereign Alloy","ヴェリシウム",0.1813,55.95],["the-arbiters-reliquary-key","The Arbiter's Reliquary Key","フラグメント",8.71,55.17],["greater-orb-of-transmutation","Greater Orb of Transmutation","カレンシー",0.004819,54.69],["adaptive-catalyst","Adaptive Catalyst","触媒",0.01453,53.11],["greater-orb-of-augmentation","Greater Orb of Augmentation","カレンシー",0.003002,52.57],["chilling-flux","Chilling Flux","エクスペディション",0.08965,52.1],["potent-liquid-contempt","Potent Liquid Contempt","液体の感情",0.2648,51.73],["greater-regal-orb","Greater Regal Orb","カレンシー",0.01086,51.09],["carapace-catalyst","Carapace Catalyst","触媒",0.012,50.66],["rune-of-renown","Rune of Renown","ルーン",0.1842,49.34],["blazing-flux","Blazing Flux","エクスペディション",0.08415,48.79],["transcendent-alloy","Transcendent Alloy","ヴェリシウム",0.1739,46.86],["perfect-glacial-rune","Perfect Glacial Rune","ルーン",1.31,46.67],["soul-core-of-puhuarte","Soul Core of Puhuarte","ソウルコア",0.1816,45.14],["breach-splinter","Breach Splinter","触媒",0.0009255,44.92],["jiquanis-soul-core-of-quaking","Jiquani's Soul Core of Quaking","ソウルコア",1.02,44.14],["essence-of-horror","Essence of Horror","エッセンス",0.255,44.07],["mark-of-silas","Mark of Silas","カレンシー",130.0,43.33],["perfect-robust-rune","Perfect Robust Rune","ルーン",1.08,42.58],["crackling-flux","Crackling Flux","エクスペディション",0.06686,40.85],["omen-of-resurgence","Omen of Resurgence","オーメン",0.01905,40.51],["perfect-desert-rune","Perfect Desert Rune","ルーン",1.08,40.37],["artificers","Artificer's Orb","カレンシー",0.004672,40.01],["uncut-spirit-gem-14","Uncut Spirit Gem (Level 14)","未カットジェム",0.1099,36.94],["the-trialmasters-reliquary-key","The Trialmaster's Reliquary Key","フラグメント",7.45,36.0],["primate-idol","Primate Idol","アイドル",0.08824,35.75],["perfect-storm-rune","Perfect Storm Rune","ルーン",0.9907,35.67],["cadigans-epiphany","Cadigan's Epiphany","ルーン",0.2732,35.24],["twilight-reliquary-key","Twilight Reliquary Key","フラグメント",0.03506,34.47],["idol-of-maxarius","Idol of Maxarius","アイドル",0.3062,34.45],["meginords-pride","Meginord's Pride","リネージュ",0.5436,34.43],["hyrris-draw","Hyrri's Draw","リネージュ",0.7312,33.15],["omen-of-sanctification","Omen of Sanctification","オーメン",0.2809,31.22],["omen-of-the-ancients","Omen of the Ancients","オーメン",0.02604,30.49],["uncut-spirit-gem-18","Uncut Spirit Gem (Level 18)","未カットジェム",0.03056,29.27],["greater-essence-of-abrasion","Greater Essence of Abrasion","エッセンス",0.01689,28.58],["ox-idol","Ox Idol","アイドル",0.06618,28.44],["vermilion-gold","Vermilion Gold","フォージマーク",0.02945,28.25],["medveds-saga","Medved's Saga","オーメン",0.06743,27.47],["crimson-silver","Sanguar Oil","フォージマーク",0.06454,27.14],["aug","Orb of Augmentation","カレンシー",0.0007651,27.08],["uhtreds-constellation","Uhtred's Constellation","リネージュ",0.2016,27.05],["arbiters-ignition","Arbiter's Ignition","リネージュ",0.6767,26.73],["jiquanis-soul-core-of-abundance","Jiquani's Soul Core of Abundance","ソウルコア",0.7352,26.71],["soul-core-of-opiloti","Soul Core of Opiloti","ソウルコア",0.03964,25.7],["etcher","Arcanist's Etcher","カレンシー",0.003562,25.2],["refined-tuls-catalyst","Refined Tul's Catalyst","触媒",0.1101,25.15],["soul-core-of-topotante","Soul Core of Topotante","ソウルコア",0.03868,25.13],["crimson-copper","Sanguar Resin","フォージマーク",0.0174,24.53],["liquid-paranoia","Liquid Paranoia","液体の感情",0.04378,24.52],["greater-essence-of-haste","Greater Essence of Haste","エッセンス",0.02731,24.09],["saqawals-rune-of-the-sky","Saqawal's Rune of the Sky","ルーン",0.05963,24.09],["siones-temper","Sione's Temper","リネージュ",0.2113,23.52],["liquid-envy","Liquid Envy","液体の感情",0.02272,23.45],["voranas-saga","Vorana's Saga","オーメン",0.1014,22.46],["katlas-gloom","Katla's Gloom","ルーン",0.279,21.85],["tecrods-revenge","Tecrod's Revenge","リネージュ",0.2703,21.53],["quipolatls-thesis","Quipolatl's Thesis","ソウルコア",4.61,21.5],["skittering-catalyst","Skittering Catalyst","触媒",0.02305,21.18],["against-the-darkness","Zarokh's Reliquary Key: Against the Darkness","フラグメント",18.0,21.0],["cryptic-key","Cryptic Key","カレンシー",0.09773,20.75],["uncut-spirit-gem-8","Uncut Spirit Gem (Level 8)","未カットジェム",0.6068,19.82],["garukhans-resolve","Garukhan's Resolve","リネージュ",1.08,18.76],["jiquanis-soul-core-of-malediction","Jiquani's Soul Core of Malediction","ソウルコア",0.4373,18.73],["greater-essence-of-ruin","Greater Essence of Ruin","エッセンス",0.03546,18.69],["refined-necrotic-catalyst","Refined Necrotic Catalyst","触媒",0.1409,17.73],["farruls-rune-of-the-hunt","Farrul's Rune of the Hunt","ルーン",0.04548,17.46],["the-runefathers-alloy","The Runefather's Alloy","ヴェリシウム",0.2621,17.26],["fenumus-rune-of-agony","Fenumus' Rune of Agony","ルーン",0.0573,16.98],["refined-reaver-catalyst","Refined Reaver Catalyst","触媒",0.1442,16.95],["ahns-citadel","Ahn's Citadel","リネージュ",0.2027,16.92],["refined-xophs-catalyst","Refined Xoph's Catalyst","触媒",0.1406,16.9],["azmeri-reliquary-key","Azmeri Reliquary Key","フラグメント",101.0,16.83],["gnawed-collarbone","Gnawed Collarbone","アビス",0.03725,16.45],["transmute","Orb of Transmutation","カレンシー",0.0008624,16.28],["refined-eshs-catalyst","Refined Esh's Catalyst","触媒",0.09289,16.18],["emergent-protection","Emergent Protection","ルーン",0.8908,16.03],["ulamans-gaze","Ulaman's Gaze","アビス",1.59,15.91],["greatwolfs-bane","Greatwolf's Bane","リネージュ",0.6912,15.78],["idol-of-egrin","Idol of Egrin","アイドル",0.2256,15.64],["uncut-spirit-gem-17","Uncut Spirit Gem (Level 17)","未カットジェム",0.03901,15.43],["perfect-essence-of-enhancement","Perfect Essence of Enhancement","エッセンス",0.02544,15.35],["gnawed-rib","Gnawed Rib","アビス",0.02838,15.19],["ritualistic-reliquary-key","Ritualistic Reliquary Key","フラグメント",1.76,14.36],["uncut-spirit-gem-16","Uncut Spirit Gem (Level 16)","未カットジェム",0.08113,13.93],["ancient-infuser","Ancient Infuser","カレンシー",0.06218,13.85],["uncut-spirit-gem-15","Uncut Spirit Gem (Level 15)","未カットジェム",0.07762,13.83],["uncut-support-gem-4","Uncut Support Gem (Level 4)","未カットジェム",0.02361,13.46],["essence-of-the-abyss","Essence of the Abyss","エッセンス",0.0227,13.33],["exceptional-verisium","Exceptional Verisium","ヴェリシウム",0.003917,13.25],["omen-of-the-blackblooded","Omen of the Blackblooded","オーメン",0.03506,13.12],["gnawed-jawbone","Gnawed Jawbone","アビス",0.02571,12.94],["greater-essence-of-insulation","Greater Essence of Insulation","エッセンス",0.01444,12.91],["perfect-mind-rune","Perfect Mind Rune","ルーン",1.03,12.83],["greater-essence-of-grounding","Greater Essence of Grounding","エッセンス",0.01415,12.69],["kurgals-gaze","Kurgal's Gaze","アビス",1.13,12.4],["craiceanns-rune-of-warding","Craiceann's Rune of Warding","ルーン",0.05352,12.37],["iron-rune","Iron Rune","ルーン",0.05607,12.16],["serles-triumph","Serle's Triumph","ルーン",0.3537,12.08],["greater-essence-of-thawing","Greater Essence of Thawing","エッセンス",0.01437,11.85],["idol-of-thruldana","Idol of Thruldana","アイドル",0.1915,11.78],["ancient-concentrated-liquid-isolation","Ancient Concentrated Liquid Isolation","液体の感情",0.2738,11.77],["perfect-adept-rune","Perfect Adept Rune","ルーン",1.23,11.67],["amanamus-tithe","Amanamu's Tithe","リネージュ",0.2174,11.63],["crimson-iron","Crimson Iron","フォージマーク",0.005974,11.18],["kamasas-orb-of-sacrifice","Kamasa's Orb of Sacrifice","カレンシー",0.1966,11.04],["greater-robust-rune","Greater Robust Rune","ルーン",0.01515,10.55],["rune-of-foundations","Rune of Foundations","ルーン",0.09577,10.52],["greater-body-rune","Greater Body Rune","ルーン",0.0116,10.5],["greater-rune-of-nobility","Greater Rune of Nobility","ルーン",0.363,10.47],["uncut-support-gem-3","Uncut Support Gem (Level 3)","未カットジェム",0.02182,10.39],["xeshts-reliquary-key","Xesht's Reliquary Key","フラグメント",5.55,10.17],["carved-cunning","Carved Cunning","アイドル",0.6906,10.13],["daressos-passion","Daresso's Passion","リネージュ",0.03331,9.8],["crimson-leather","Sanguar Thread","フォージマーク",0.006254,9.6],["perfect-resolve-rune","Perfect Resolve Rune","ルーン",1.16,9.46],["essence-of-abrasion","Essence of Abrasion","エッセンス",0.08721,9.04],["greater-storm-rune","Greater Storm Rune","ルーン",0.005125,8.96],["diluted-liquid-greed","Diluted Liquid Greed","液体の感情",0.01544,8.77],["ixchels-torment","Ixchel's Torment","リネージュ",0.281,8.43],["fenumus-rune-of-spinning","Fenumus' Rune of Spinning","ルーン",0.04291,8.42],["atziris-soul-core-of-vitality","Atziri's Soul Core of Vitality","ソウルコア",0.2381,8.29],["perfect-rebirth-rune","Perfect Rebirth Rune","ルーン",1.1,8.04],["hawk-idol","Hawk Idol","アイドル",0.07753,7.97],["tricksters-shard","Trickster's Shard","リネージュ",0.3271,7.96],["courtesan-mannans-rune-of-cruelty","Courtesan Mannan's Rune of Cruelty","ルーン",0.03159,7.79],["uncut-skill-gem-7","Uncut Skill Gem (Level 7)","未カットジェム",0.03506,7.77],["the-greatwolfs-rune-of-claws","The Greatwolf's Rune of Claws","ルーン",0.02858,7.15],["scarlet-hide","Scarlet Hide","フォージマーク",0.005223,7.15],["soul-core-of-zalatl","Soul Core of Zalatl","ソウルコア",0.05082,6.95],["refined-skittering-catalyst","Refined Skittering Catalyst","触媒",0.3661,6.83],["diluted-liquid-guilt","Diluted Liquid Guilt","液体の感情",0.008326,6.64],["perfect-essence-of-abrasion","Perfect Essence of Abrasion","エッセンス",0.01608,6.48],["perfect-essence-of-the-mind","Perfect Essence of the Mind","エッセンス",0.015,6.36],["greater-desert-rune","Greater Desert Rune","ルーン",0.004788,6.24],["styrns-ferocity","Styrn's Ferocity","リネージュ",0.238,6.23],["romiras-requital","Romira's Requital","リネージュ",0.02365,6.22],["soul-core-of-xopec","Soul Core of Xopec","ソウルコア",0.05005,6.11],["lesser-iron-rune","Lesser Iron Rune","ルーン",0.01989,6.09],["uncut-spirit-gem-4","Uncut Spirit Gem (Level 4)","未カットジェム",0.07917,6.0],["refined-carapace-catalyst","Refined Carapace Catalyst","触媒",0.03001,5.7],["rune-of-acrobatics","Rune of Liberation","ルーン",0.04088,5.49],["rune-of-reach","Rune of Reach","ルーン",0.06553,5.43],["carved-tenacity","Carved Tenacity","アイドル",0.2275,5.38],["greater-glacial-rune","Greater Glacial Rune","ルーン",0.004586,5.37],["olroths-crest-of-the-sun","Olroth's Crest of the Sun","ヴェリシウム",0.03456,5.22],["carved-mischief","Carved Mischief","アイドル",0.3247,5.09],["ancient-concentrated-liquid-suffering","Ancient Concentrated Liquid Suffering","液体の感情",0.2084,4.97],["uncut-skill-gem-18","Uncut Skill Gem (Level 18)","未カットジェム",0.002006,4.79],["jiquanis-soul-core-of-squalls","Jiquani's Soul Core of Squalls","ソウルコア",0.171,4.73],["eshs-prowess","Esh's Prowess","リネージュ",0.273,4.64],["perfect-essence-of-haste","Perfect Essence of Haste","エッセンス",0.02405,4.62],["tangmazus-thurible","Tangmazu's Thurible","リネージュ",0.2757,4.6],["fenumus-rune-of-draining","Fenumus' Rune of Draining","ルーン",0.03548,4.59],["soul-core-of-tzamoto","Soul Core of Tzamoto","ソウルコア",0.0293,4.54],["uncut-spirit-gem-9","Uncut Spirit Gem (Level 9)","未カットジェム",0.1051,4.48],["soul-core-of-atmohua","Soul Core of Atmohua","ソウルコア",0.04928,4.47],["greater-adept-rune","Greater Adept Rune","ルーン",0.01109,4.34],["soul-core-of-ticaba","Soul Core of Ticaba","ソウルコア",0.02733,4.3],["omen-of-the-liege","Omen of the Liege","オーメン",0.005721,4.23],["uncut-skill-gem-16","Uncut Skill Gem (Level 16)","未カットジェム",0.007467,4.19],["olroths-reliquary-key","Olroth's Reliquary Key","フラグメント",1.0,4.18],["uncut-skill-gem-17","Uncut Skill Gem (Level 17)","未カットジェム",0.003511,4.04],["uhtreds-rite","Uhtred's Rite","リネージュ",0.06603,3.98],["the-greatwolfs-rune-of-willpower","The Greatwolf's Rune of Willpower","ルーン",0.03325,3.9],["essence-of-delirium","Essence of Delirium","エッセンス",0.04993,3.85],["wisdom","Scroll of Wisdom","カレンシー",4.612e-05,3.84],["uncut-skill-gem-1","Uncut Skill Gem (Level 1)","未カットジェム",0.01407,3.82],["uncut-support-gem-2","Uncut Support Gem (Level 2)","未カットジェム",0.006522,3.67],["ancient-concentrated-liquid-fear","Ancient Concentrated Liquid Fear","液体の感情",0.09809,3.65],["idol-of-kraityn","Idol of Kraityn","アイドル",0.06779,3.62],["diluted-liquid-ire","Diluted Liquid Ire","液体の感情",0.003102,3.59],["essence-of-the-body","Essence of the Body","エッセンス",0.03709,3.55],["greater-resolve-rune","Greater Resolve Rune","ルーン",0.008712,3.48],["refined-sibilant-catalyst","Refined Sibilant Catalyst","触媒",0.05522,3.43],["xopecs-soul-core-of-power","Xopec's Soul Core of Power","ソウルコア",0.1895,3.38],["ancient-potent-liquid-contempt","Ancient Potent Liquid Contempt","液体の感情",0.1893,3.28],["mystic-alloy","Mystic Alloy","ヴェリシウム",0.01776,3.22],["greater-essence-of-enhancement","Greater Essence of Enhancement","エッセンス",0.004249,3.21],["atziris-soul-core-of-devotion","Atziri's Soul Core of Devotion","ソウルコア",0.1728,3.2],["essence-of-insanity","Essence of Insanity","エッセンス",0.04951,3.18],["snake-idol","Snake Idol","アイドル",0.01603,2.99],["oisins-oath","Oisín's Oath","リネージュ",0.02627,2.95],["refined-chayulas-catalyst","Refined Chayula's Catalyst","触媒",0.04428,2.86],["prismatic-alloy","Prismatic Alloy","ヴェリシウム",0.01193,2.86],["atziris-impatience","Atziri's Impatience","リネージュ",0.06333,2.83],["thaumaturgic-flux-20","Thaumaturgic Flux (Level 20)","エクスペディション",0.1297,2.81],["uhtreds-sidereus","Uhtred's Sidereus","ルーン",0.08027,2.81],["perfect-ward-rune","Perfect Ward Rune","ルーン",1.12,2.8],["perfect-inspiration-rune","Perfect Inspiration Rune","ルーン",1.27,2.75],["passion-of-aldur","Passion of Aldur","ルーン",0.02409,2.75],["shattered-triskelion","Shattered Triskelion","フラグメント",0.01943,2.72],["greater-rune-of-tithing","Greater Rune of Tithing","ルーン",0.1898,2.69],["bear-idol","Bear Idol","アイドル",0.01537,2.65],["uncut-spirit-gem-13","Uncut Spirit Gem (Level 13)","未カットジェム",0.01725,2.59],["uncut-spirit-gem-10","Uncut Spirit Gem (Level 10)","未カットジェム",0.01857,2.52],["uncut-spirit-gem-12","Uncut Spirit Gem (Level 12)","未カットジェム",0.01454,2.49],["soul-core-of-zantipi","Soul Core of Zantipi","ソウルコア",0.03355,2.42],["greater-essence-of-command","Greater Essence of Command","エッセンス",0.007768,2.41],["storm-rune","Storm Rune","ルーン",0.02027,2.4],["soul-core-of-cholotl","Soul Core of Cholotl","ソウルコア",0.03037,2.39],["omen-of-chaotic-rarity","Omen of Chaotic Rarity","オーメン",7.0,2.33],["lesser-body-rune","Lesser Body Rune","ルーン",0.02245,2.29],["the-triskelion-reforged","The Triskelion Reforged","フラグメント",0.04161,2.28],["swift-alloy","Swift Alloy","ヴェリシウム",0.01075,2.26],["panther-idol","Panther Idol","アイドル",0.02985,2.25],["chance-shard","Chance Shard","カレンシー",0.004452,2.19],["uncut-skill-gem-8","Uncut Skill Gem (Level 8)","未カットジェム",0.02155,2.15],["estazuntis-soul-core-of-convalescence","Estazunti's Soul Core of Convalescence","ソウルコア",0.06162,2.13],["rune-of-the-blossom","Rune of the Blossom","ルーン",0.0252,2.13],["kopecs-orb-of-sacrifice","Kopec's Orb of Sacrifice","カレンシー",0.1145,2.12],["vilentas-propulsion","Vilenta's Propulsion","リネージュ",0.01384,2.11],["uncut-skill-gem-15","Uncut Skill Gem (Level 15)","未カットジェム",0.005677,2.08],["omen-of-gambling","Omen of Gambling","オーメン",0.00552,2.06],["perfect-essence-of-sorcery","Perfect Essence of Sorcery","エッセンス",0.009497,2.02],["thane-grannells-rune-of-mastery","Thane Grannell's Rune of Mastery","ルーン",0.01893,2.0],["arakaalis-lust","Arakaali's Lust","リネージュ",0.01793,2.0],["warding-rune-of-reinforcement","Warding Rune of Reinforcement","ルーン",0.01761,1.98],["lesser-essence-of-abrasion","Lesser Essence of Abrasion","エッセンス",0.03703,1.97],["essence-of-opulence","Essence of Opulence","エッセンス",0.06446,1.96],["expansive-alloy","Expansive Alloy","ヴェリシウム",0.01841,1.93],["morganas-tempest","Morgana's Tempest","リネージュ",0.02603,1.9],["ancient-liquid-despair","Ancient Liquid Despair","液体の感情",0.04532,1.9],["saqawals-rune-of-erosion","Saqawal's Rune of Erosion","ルーン",0.03979,1.88],["zarokhs-refrain","Zarokh's Refrain","リネージュ",0.07294,1.88],["ancient-rune-of-splinters","Ancient Rune of Splinters","ルーン",0.01885,1.86],["uncut-skill-gem-5","Uncut Skill Gem (Level 5)","未カットジェム",0.01153,1.86],["uncut-skill-gem-11","Uncut Skill Gem (Level 11)","未カットジェム",0.01106,1.84],["uncut-spirit-gem-11","Uncut Spirit Gem (Level 11)","未カットジェム",0.03279,1.84],["jiquanis-soul-core-of-munitions","Jiquani's Soul Core of Munitions","ソウルコア",0.1231,1.83],["idol-of-the-martyr","Idol of the Martyr","アイドル",0.03449,1.81],["rune-of-accumulation","Rune of Accumulation","ルーン",0.02275,1.8],["lesser-storm-rune","Lesser Storm Rune","ルーン",0.009662,1.67],["uhtreds-crest-of-the-chalice","Uhtred's Crest of the Chalice","ヴェリシウム",0.007709,1.67],["omen-of-the-sovereign","Omen of the Sovereign","オーメン",0.00311,1.65],["arbiters-reach","Arbiter's Reach","リネージュ",0.1247,1.58],["lesser-jewellers-orb","Lesser Jeweller's Orb","カレンシー",0.0004678,1.53],["uncut-support-gem-1","Uncut Support Gem (Level 1)","未カットジェム",0.002063,1.53],["uncut-spirit-gem-7","Uncut Spirit Gem (Level 7)","未カットジェム",0.02401,1.46],["greater-essence-of-the-body","Greater Essence of the Body","エッセンス",0.00304,1.44],["citaqualotls-thesis","Citaqualotl's Thesis","ソウルコア",0.4533,1.44],["uncut-spirit-gem-5","Uncut Spirit Gem (Level 5)","未カットジェム",0.01662,1.43],["ailiths-chimes","Ailith's Chimes","リネージュ",0.02193,1.37],["runic-alloy","Runic Alloy","ヴェリシウム",0.01261,1.36],["quipolatls-soul-core-of-flow","Quipolatl's Soul Core of Flow","ソウルコア",0.02699,1.35],["uncut-skill-gem-9","Uncut Skill Gem (Level 9)","未カットジェム",0.007092,1.34],["omen-of-chaotic-quantity","Omen of Chaotic Quantity","オーメン",8.0,1.33],["perfect-essence-of-grounding","Perfect Essence of Grounding","エッセンス",0.008565,1.33],["ancient-potent-liquid-melancholy","Ancient Potent Liquid Melancholy","液体の感情",0.03221,1.33],["lesser-glacial-rune","Lesser Glacial Rune","ルーン",0.01107,1.32],["greater-essence-of-the-infinite","Greater Essence of the Infinite","エッセンス",0.005175,1.29],["topotantes-soul-core-of-dampening","Topotante's Soul Core of Dampening","ソウルコア",0.02208,1.29],["lesser-robust-rune","Lesser Robust Rune","ルーン",0.01573,1.23],["refined-neural-catalyst","Refined Neural Catalyst","触媒",0.007253,1.23],["voranas-crest-of-the-scythe","Vorana's Crest of the Scythe","ヴェリシウム",0.003585,1.23],["omen-of-refreshment","Omen of Refreshment","オーメン",0.003588,1.2],["medveds-crest-of-the-circle","Medved's Crest of the Circle","ヴェリシウム",0.001293,1.16],["idol-of-greust","Idol of Greust","アイドル",0.03119,1.16],["greater-essence-of-sorcery","Greater Essence of Sorcery","エッセンス",0.003186,1.14],["betrayal-of-aldur","Betrayal of Aldur","ルーン",0.03858,1.13],["uncut-skill-gem-14","Uncut Skill Gem (Level 14)","未カットジェム",0.002443,1.12],["uncut-skill-gem-13","Uncut Skill Gem (Level 13)","未カットジェム",0.004447,1.12],["perfect-essence-of-the-infinite","Perfect Essence of the Infinite","エッセンス",0.006453,1.09],["guatelitzis-soul-core-of-endurance","Guatelitzi's Soul Core of Endurance","ソウルコア",0.06601,1.09],["idol-of-oak","Idol of Oak","アイドル",0.04166,1.08],["saqawals-rune-of-memory","Saqawal's Rune of Memory","ルーン",0.0158,1.07],["einhars-beastrite","Einhar's Beastrite","リネージュ",0.09839,1.07],["glacial-rune","Glacial Rune","ルーン",0.0111,1.06],["seviras-malice","Sevira's Malice","リネージュ",0.1152,1.06],["warding-rune-of-nourishment","Warding Rune of Nourishment","ルーン",0.03233,1.05],["zalatls-soul-core-of-insulation","Zalatl's Soul Core of Insulation","ソウルコア",0.0197,1.04],["the-runebinders-alloy","The Runebinder's Alloy","ヴェリシウム",0.05669,1.04],["idol-of-grold","Idol of Grold","アイドル",0.03041,1.03],["refined-flesh-catalyst","Refined Flesh Catalyst","触媒",0.006169,1.01],["omen-of-chaotic-effectiveness","Omen of Chaotic Effectiveness","オーメン",3.0,1.0],["perfect-charging-rune","Perfect Charging Rune","ルーン",1.0,1.0],["perfect-essence-of-command","Perfect Essence of Command","エッセンス",0.01207,0.9876],["essence-of-haste","Essence of Haste","エッセンス",0.02941,0.9803],["emergent-instinct","Emergent Instinct","ルーン",0.1564,0.9646],["warding-rune-of-heart","Warding Rune of Heart","ルーン",0.01958,0.9398],["hayoxis-fulmination","Hayoxi's Fulmination","リネージュ",0.0746,0.9325],["darktongues-reproach","Darktongue's Reproach","リネージュ",0.06427,0.9319],["atmohuas-soul-core-of-retreat","Atmohua's Soul Core of Retreat","ソウルコア",0.01805,0.9146],["tacatis-ire","Tacati's Ire","リネージュ",0.01209,0.9106],["idol-of-yeena","Idol of Yeena","アイドル",0.03103,0.9102],["greater-essence-of-seeking","Greater Essence of Seeking","エッセンス",0.004648,0.8807],["rune-of-vitality","Rune of Vitality","ルーン",0.03349,0.8708],["greater-essence-of-ice","Greater Essence of Ice","エッセンス",0.00355,0.829],["greater-rebirth-rune","Greater Rebirth Rune","ルーン",0.005158,0.827],["tacatis-soul-core-of-affliction","Tacati's Soul Core of Affliction","ソウルコア",0.04297,0.8237],["kalisas-crescendo","Kalisa's Crescendo","リネージュ",0.0271,0.813],["idol-of-the-sycophant","Idol of the Sycophant","アイドル",0.02749,0.7927],["citaqualotls-soul-core-of-foulness","Citaqualotl's Soul Core of Foulness","ソウルコア",0.01416,0.7885],["idol-of-alira","Idol of Alira","アイドル",0.02602,0.7721],["atziris-soul-core-of-alacrity","Atziri's Soul Core of Alacrity","ソウルコア",0.04932,0.748],["perfect-essence-of-seeking","Perfect Essence of Seeking","エッセンス",0.008338,0.7407],["body-rune","Body Rune","ルーン",0.01648,0.7334],["jiquanis-soul-core-of-rippling","Jiquani's Soul Core of Rippling","ソウルコア",0.05115,0.7161],["perfect-essence-of-ice","Perfect Essence of Ice","エッセンス",0.01101,0.7062],["warding-starlit-ore","Warding Starlit Ore","ヴェリシウム",0.01927,0.7035],["perfect-essence-of-opulence","Perfect Essence of Opulence","エッセンス",0.008847,0.6989],["perfect-essence-of-electricity","Perfect Essence of Electricity","エッセンス",0.01068,0.6976],["hayoxis-soul-core-of-heatproofing","Hayoxi's Soul Core of Heatproofing","ソウルコア",0.03043,0.6949],["perfect-essence-of-flames","Perfect Essence of Flames","エッセンス",0.008882,0.6942],["medveds-tending","Medved's Tending","ルーン",0.03189,0.6909],["boar-idol","Boar Idol","アイドル",0.01454,0.6858],["desert-rune","Desert Rune","ルーン",0.01002,0.685],["eonyrs-thunder","Eonyr's Thunder","リネージュ",0.03556,0.6757],["rune-of-the-prism","Rune of the Prism","ルーン",0.01293,0.6743],["paquates-pact","Paquate's Pact","リネージュ",0.01761,0.669],["warding-rune-of-disintegration","Warding Rune of Disintegration","ルーン",0.03496,0.6584],["veridical-starlit-ore","Veridical Starlit Ore","ヴェリシウム",0.02807,0.6551],["wolf-idol","Wolf Idol","アイドル",0.01517,0.6167],["greater-mind-rune","Greater Mind Rune","ルーン",0.002562,0.6153],["uromotis-soul-core-of-attenuation","Uromoti's Soul Core of Attenuation","ソウルコア",0.04807,0.5688],["uncut-spirit-gem-6","Uncut Spirit Gem (Level 6)","未カットジェム",0.009101,0.5688],["olroths-hubris","Olroth's Hubris","リネージュ",0.07407,0.5555],["greater-ward-rune","Greater Ward Rune","ルーン",0.01671,0.5376],["ancient-liquid-paranoia","Ancient Liquid Paranoia","液体の感情",0.01901,0.529],["idol-of-the-pharisee","Idol of the Pharisee","アイドル",0.02573,0.5231],["atziris-soul-core-of-inoculation","Atziri's Soul Core of Inoculation","ソウルコア",0.03503,0.5137],["essence-of-enhancement","Essence of Enhancement","エッセンス",0.01202,0.513],["greater-essence-of-flames","Greater Essence of Flames","エッセンス",0.003843,0.5117],["voranas-carnage","Vorana's Carnage","ルーン",0.02833,0.5004],["rune-of-the-hunt","Rune of the Hunt","ルーン",0.01107,0.4965],["stoat-idol","Stoat Idol","アイドル",0.01035,0.4932],["solerais-spite","Solerai's Spite","リネージュ",0.06725,0.4931],["yaomacs-orb-of-sacrifice","Yaomac's Orb of Sacrifice","カレンシー",0.02861,0.4911],["adept-rune","Adept Rune","ルーン",0.03186,0.4832],["protective-alloy","Protective Alloy","ヴェリシウム",0.01562,0.4712],["venerable-starlit-ore","Venerable Starlit Ore","ヴェリシウム",0.01285,0.4712],["greater-essence-of-the-mind","Greater Essence of the Mind","エッセンス",0.001437,0.4706],["lesser-resolve-rune","Lesser Resolve Rune","ルーン",0.009121,0.4606],["robust-rune","Robust Rune","ルーン",0.01386,0.4573],["refined-uul-netols-catalyst","Refined Uul-Netol's Catalyst","触媒",0.006804,0.4513],["uncut-skill-gem-10","Uncut Skill Gem (Level 10)","未カットジェム",0.005064,0.4507],["uncut-skill-gem-2","Uncut Skill Gem (Level 2)","未カットジェム",0.008486,0.4427],["ancient-liquid-disgust","Ancient Liquid Disgust","液体の感情",0.01789,0.4414],["lesser-adept-rune","Lesser Adept Rune","ルーン",0.01352,0.4215],["rathas-assault","Ratha's Assault","リネージュ",0.01575,0.4095],["resolve-rune","Resolve Rune","ルーン",0.009964,0.3936],["xipocados-soul-core-of-dominion","Xipocado's Soul Core of Dominion","ソウルコア",0.01598,0.3916],["greater-essence-of-electricity","Greater Essence of Electricity","エッセンス",0.002958,0.3909],["uncut-skill-gem-3","Uncut Skill Gem (Level 3)","未カットジェム",0.005217,0.3869],["viridis-lead","Viridi's Lead","リネージュ",0.06963,0.383],["yuguls-orb-of-sacrifice","Yugul's Orb of Sacrifice","カレンシー",0.0149,0.375],["essence-of-grounding","Essence of Grounding","エッセンス",0.01419,0.3571],["essence-of-insulation","Essence of Insulation","エッセンス",0.01046,0.3451],["cyclonic-alloy","Cyclonic Alloy","ヴェリシウム",0.009682,0.3405],["ancient-potent-liquid-ferocity","Ancient Potent Liquid Ferocity","液体の感情",0.03155,0.3365],["perfect-stone-rune","Perfect Stone Rune","ルーン",1.0,0.3333],["essence-of-thawing","Essence of Thawing","エッセンス",0.009818,0.3305],["tasalios-rhythm","Tasalio's Rhythm","リネージュ",0.02822,0.3292],["uncut-skill-gem-12","Uncut Skill Gem (Level 12)","未カットジェム",0.002979,0.3212],["craiceanns-rune-of-recovery","Craiceann's Rune of Recovery","ルーン",0.008742,0.306],["olroths-conviction","Olroth's Conviction","リネージュ",0.04257,0.298],["refined-adaptive-catalyst","Refined Adaptive Catalyst","触媒",0.007334,0.2934],["cat-idol","Cat Idol","アイドル",0.009147,0.2881],["cholotls-soul-core-of-war","Cholotl's Soul Core of War","ソウルコア",0.01516,0.2754],["ancient-rune-of-the-horde","Ancient Rune of the Horde","ルーン",0.0126,0.2708],["prototype-seventeen","Prototype Seventeen","リネージュ",0.03279,0.2569],["breath-of-aldur","Breath of Aldur","ルーン",0.01381,0.2555],["ire-of-aldur","Ire of Aldur","ルーン",0.01387,0.2542],["owl-idol","Owl Idol","アイドル",0.008791,0.2476],["atziris-allure","Atziri's Allure","リネージュ",0.02578,0.2449],["ancient-rune-of-shattering","Ancient Rune of Shattering","ルーン",0.01766,0.2442],["lesser-essence-of-the-body","Lesser Essence of the Body","エッセンス",0.004333,0.2376],["lesser-desert-rune","Lesser Desert Rune","ルーン",0.002046,0.2363],["thaumaturgic-flux-19","Thaumaturgic Flux (Level 19)","エクスペディション",0.008727,0.2356],["ancient-rune-of-extraction","Ancient Rune of Extraction","ルーン",0.02068,0.231],["lesser-essence-of-haste","Lesser Essence of Haste","エッセンス",0.02203,0.2277],["jiquanis-soul-core-of-snares","Jiquani's Soul Core of Snares","ソウルコア",0.0296,0.217],["adaptive-alloy","Adaptive Alloy","ヴェリシウム",0.008469,0.2117],["ancient-rune-of-witchcraft","Ancient Rune of Witchcraft","ルーン",0.01137,0.2104],["perfect-essence-of-the-body","Perfect Essence of the Body","エッセンス",0.003351,0.2077],["greater-inspiration-rune","Greater Inspiration Rune","ルーン",0.002412,0.1998],["bhatairs-vengeance","Bhatair's Vengeance","リネージュ",0.005078,0.1938],["charging-rune","Charging Rune","ルーン",0.3798,0.1899],["vaal-arcanists-infuser","Vaal Arcanist's Infuser","カレンシー",0.00269,0.1852],["jiquanis-soul-core-of-rallying","Jiquani's Soul Core of Rallying","ソウルコア",0.03042,0.1825],["thane-lelds-rune-of-spring","Thane Leld's Rune of Spring","ルーン",0.01025,0.1606],["artificers-shard","Artificer's Shard","カレンシー",0.003409,0.158],["ancient-rune-of-retaliation","Ancient Rune of Retaliation","ルーン",0.01869,0.1527],["jiquanis-soul-core-of-automation","Jiquani's Soul Core of Automation","ソウルコア",0.01464,0.1513],["warding-rune-of-equinox","Warding Rune of Equinox","ルーン",0.01339,0.1473],["thruds-might","Thrud's Might","ルーン",0.01314,0.1467],["uncut-skill-gem-6","Uncut Skill Gem (Level 6)","未カットジェム",0.002983,0.1447],["jiquanis-soul-core-of-thundering","Jiquani's Soul Core of Thundering","ソウルコア",0.01516,0.144],["thaumaturgic-flux-13","Thaumaturgic Flux (Level 13)","エクスペディション",0.03142,0.1414],["essence-of-ruin","Essence of Ruin","エッセンス",0.01425,0.1354],["ancient-liquid-envy","Ancient Liquid Envy","液体の感情",0.01149,0.1321],["zarokhs-revolt","Zarokh's Revolt","リネージュ",0.01931,0.1288],["essence-of-sorcery","Essence of Sorcery","エッセンス",0.0113,0.1281],["perfect-essence-of-thawing","Perfect Essence of Thawing","エッセンス",0.003824,0.1281],["greater-essence-of-battle","Greater Essence of Battle","エッセンス",0.001854,0.1261],["thane-myrks-rune-of-summer","Thane Myrk's Rune of Summer","ルーン",0.007413,0.1248],["thaumaturgic-flux-15","Thaumaturgic Flux (Level 15)","エクスペディション",0.02758,0.1241],["ancient-diluted-liquid-guilt","Ancient Diluted Liquid Guilt","液体の感情",0.007716,0.1235],["essence-of-battle","Essence of Battle","エッセンス",0.04557,0.1215],["greater-essence-of-alacrity","Greater Essence of Alacrity","エッセンス",0.003718,0.1215],["thaumaturgic-flux-18","Thaumaturgic Flux (Level 18)","エクスペディション",0.006892,0.1195],["ancient-diluted-liquid-greed","Ancient Diluted Liquid Greed","液体の感情",0.0099,0.1188],["xibaquas-rending","Xibaqua's Rending","リネージュ",0.01132,0.1075],["uncut-skill-gem-4","Uncut Skill Gem (Level 4)","未カットジェム",0.002982,0.1069],["rune-of-consistency","Rune of Consistency","ルーン",0.008389,0.1049],["lesser-essence-of-opulence","Lesser Essence of Opulence","エッセンス",0.01764,0.1029],["essence-of-seeking","Essence of Seeking","エッセンス",0.01752,0.1022],["styrns-mountain","Styrn's Mountain","リネージュ",0.01385,0.1015],["jiquanis-soul-core-of-targeting","Jiquani's Soul Core of Targeting","ソウルコア",0.03186,0.1009],["omen-of-chaotic-monsters","Omen of Chaotic Monsters","オーメン",0.5973,0.0996],["essence-of-command","Essence of Command","エッセンス",0.02297,0.0996],["ngamahus-fire","Ngamahu's Fire","リネージュ",0.01757,0.0996],["farruls-rune-of-grace","Farrul's Rune of Grace","ルーン",0.006668,0.0956],["ancient-rune-of-dueling","Ancient Rune of Dueling","ルーン",0.0156,0.0936],["rune-of-culmination","Rune of Culmination","ルーン",0.01536,0.0896],["perfect-essence-of-insulation","Perfect Essence of Insulation","エッセンス",0.00196,0.083],["kurgals-leash","Kurgal's Leash","リネージュ",0.003918,0.081],["tuls-avalanche","Tul's Avalanche","リネージュ",0.02172,0.0796],["ancient-diluted-liquid-ire","Ancient Diluted Liquid Ire","液体の感情",0.003431,0.0743],["greater-charging-rune","Greater Charging Rune","ルーン",0.005565,0.0723],["ancient-rune-of-mechanism","Ancient Rune of Mechanism","ルーン",0.01354,0.0677],["essence-of-electricity","Essence of Electricity","エッセンス",0.004846,0.067],["essence-of-the-infinite","Essence of the Infinite","エッセンス",0.01676,0.067],["perfect-essence-of-alacrity","Perfect Essence of Alacrity","エッセンス",0.006682,0.0657],["helbryms-hide","Helbrym's Hide","リネージュ",0.004679,0.0624],["idol-of-silk","Idol of Silk","アイドル",0.009161,0.0611],["essence-of-ice","Essence of Ice","エッセンス",0.01195,0.0597],["warding-rune-of-armature","Warding Rune of Armature","ルーン",0.01313,0.0591],["ward-rune","Ward Rune","ルーン",0.01865,0.0591],["stag-idol","Stag Idol","アイドル",0.003892,0.0564],["thane-girts-rune-of-wildness","Thane Girt's Rune of Wildness","ルーン",0.004646,0.0558],["lesser-essence-of-thawing","Lesser Essence of Thawing","エッセンス",0.008067,0.0524],["rebirth-rune","Rebirth Rune","ルーン",0.008503,0.0524],["perfect-essence-of-ruin","Perfect Essence of Ruin","エッセンス",0.005575,0.0511],["greater-stone-rune","Greater Stone Rune","ルーン",0.001016,0.0498],["inspiration-rune","Inspiration Rune","ルーン",0.008186,0.0491],["lesser-essence-of-grounding","Lesser Essence of Grounding","エッセンス",0.01047,0.0471],["omen-of-the-hunt","Omen of the Hunt","オーメン",0.2788,0.0465],["lady-hestras-rune-of-winter","Lady Hestra's Rune of Winter","ルーン",0.004107,0.0438],["lesser-mind-rune","Lesser Mind Rune","ルーン",0.001856,0.0411],["arjuns-medal","Arjun's Medal","リネージュ",0.003382,0.0411],["lesser-essence-of-enhancement","Lesser Essence of Enhancement","エッセンス",0.003918,0.0405],["vruuns-inevitability","Vruun's Inevitability","リネージュ",0.003356,0.0392],["warding-rune-of-protection","Warding Rune of Protection","ルーン",0.003914,0.0378],["mind-rune","Mind Rune","ルーン",0.00378,0.0372],["lesser-essence-of-sorcery","Lesser Essence of Sorcery","エッセンス",0.00512,0.0358],["revered-starlit-ore","Revered Starlit Ore","ヴェリシウム",0.01991,0.0332],["lesser-essence-of-the-infinite","Lesser Essence of the Infinite","エッセンス",0.008913,0.0312],["lesser-essence-of-seeking","Lesser Essence of Seeking","エッセンス",0.008723,0.0305],["rune-of-vital-flame","Rune of Vital Flame","ルーン",0.01823,0.0304],["warding-rune-of-bodyguards","Warding Rune of Bodyguards","ルーン",0.007009,0.0292],["warding-rune-of-salvaging","Warding Rune of Salvaging","ルーン",0.01166,0.0272],["thaumaturgic-flux-16","Thaumaturgic Flux (Level 16)","エクスペディション",0.003877,0.0246],["vaal-siphoner","Vaal Siphoner","カレンシー",0.0007834,0.0239],["essence-of-flames","Essence of Flames","エッセンス",0.004217,0.0239],["ancient-rune-of-decay","Ancient Rune of Decay","ルーン",0.006233,0.0239],["guatelitzis-ablation","Guatelitzi's Ablation","リネージュ",0.005734,0.0239],["thaumaturgic-flux-17","Thaumaturgic Flux (Level 17)","エクスペディション",0.003982,0.0226],["lesser-essence-of-insulation","Lesser Essence of Insulation","エッセンス",0.003224,0.0226],["tawhoas-tending","Tawhoa's Tending","リネージュ",0.002682,0.0219],["lesser-ward-rune","Lesser Ward Rune","ルーン",0.02124,0.0212],["warding-rune-of-annihilation","Warding Rune of Annihilation","ルーン",0.008533,0.0199],["lesser-essence-of-ice","Lesser Essence of Ice","エッセンス",0.00384,0.0179],["vruuns-aftermath","Vruun's Aftermath","リネージュ",0.003111,0.0166],["warding-rune-of-hollowing","Warding Rune of Hollowing","ルーン",0.003982,0.0159],["lesser-essence-of-electricity","Lesser Essence of Electricity","エッセンス",0.002738,0.0146],["ancient-rune-of-the-titan","Ancient Rune of the Titan","ルーン",0.006739,0.0146],["essence-of-alacrity","Essence of Alacrity","エッセンス",0.004919,0.0139],["lesser-essence-of-the-mind","Lesser Essence of the Mind","エッセンス",0.001991,0.0126],["ancient-rune-of-discovery","Ancient Rune of Discovery","ルーン",0.007965,0.012],["lesser-rebirth-rune","Lesser Rebirth Rune","ルーン",0.003761,0.0113],["lesser-essence-of-command","Lesser Essence of Command","エッセンス",0.003353,0.0106],["lesser-inspiration-rune","Lesser Inspiration Rune","ルーン",0.002549,0.0106],["warding-rune-of-symbiosis","Warding Rune of Symbiosis","ルーン",0.003484,0.0093],["lesser-essence-of-alacrity","Lesser Essence of Alacrity","エッセンス",0.003982,0.0086],["ancient-rune-of-blades","Ancient Rune of Blades","ルーン",0.008628,0.0086],["varashtas-blessing","Varashta's Blessing","リネージュ",0.002987,0.008],["ancient-rune-of-animosity","Ancient Rune of Animosity","ルーン",0.04557,0.0076],["cirels-cultivation","Cirel's Cultivation","リネージュ",0.00365,0.0073],["essence-of-the-mind","Essence of the Mind","エッセンス",0.00256,0.006],["lesser-essence-of-battle","Lesser Essence of Battle","エッセンス",0.003982,0.006],["lesser-essence-of-ruin","Lesser Essence of Ruin","エッセンス",0.004646,0.0046],["ancient-rune-of-detonation","Ancient Rune of Detonation","ルーン",0.004646,0.0046],["rune-of-confrontation","Rune of Confrontation","ルーン",0.003982,0.004],["lesser-stone-rune","Lesser Stone Rune","ルーン",0.0009956,0.004],["kulemaks-dominion","Kulemak's Dominion","リネージュ",0.003982,0.004],["ancient-rune-of-prowess","Ancient Rune of Prowess","ルーン",0.002212,0.0033],["stone-rune","Stone Rune","ルーン",0.001106,0.0033],["warding-rune-of-desperation","Warding Rune of Desperation","ルーン",0.003982,0.0033],["transmutation-shard","Transmutation Shard","カレンシー",0.003982,0.0027],["ancient-rune-of-control","Ancient Rune of Control","ルーン",0.001991,0.0027],["warding-rune-of-obsession","Warding Rune of Obsession","ルーン",0.003982,0.0027],["regal-shard","Regal Shard","カレンシー",0.0007965,0.002],["warding-rune-of-stability","Warding Rune of Stability","ルーン",0.003982,0.002],["warding-rune-of-courage","Warding Rune of Courage","ルーン",0.003982,0.002],["lesser-essence-of-flames","Lesser Essence of Flames","エッセンス",0.003982,0.0013],["warding-rune-of-glancing","Warding Rune of Glancing","ルーン",0.003982,0.0013]]}};
+const FARM_TYPES=["エクスペディション（通常）","エクスペディション（箱だけ）","アビス","マップ周回"];
+const DEFAULT_CURRENCIES=["神のオーブ","カオスオーブ","カオスオーブ (上級)","カオスオーブ (完全)","高貴なオーブ","高貴なオーブ (上級)","高貴なオーブ (完全)","消去のオーブ","フラクチャーオーブ","王者のオーブ","王者のオーブ (上級)","王者のオーブ (完全)","ヴァールオーブ","錬金術のオーブ","変成のオーブ","変成のオーブ (上級)","変成のオーブ (完全)","増強のオーブ","増強のオーブ (上級)","増強のオーブ (完全)","宝飾職人のオーブ (見習い)","宝飾職人のオーブ (上級)","宝飾職人のオーブ (完全)","エクスペディションログブック","光のお告げ","アビスの反響のお告げ","左手のネクロマンシーのお告げ","右手のネクロマンシーのお告げ","腐食のお告げ","支配者のお告げ","君主のお告げ","ブラックブラッドのお告げ","噛み切られた顎骨","噛み切られた肋骨","噛み切られた鎖骨","保存された顎骨","保存された肋骨","保存された鎖骨","保存された頭蓋骨","古代の顎骨","古代の肋骨","古代の鎖骨","変質した鎖骨","アマナムの凝視","ウラマンの凝視","クルガルの凝視","テクロッドの凝視"];
+const MAP_COST_ITEMS=[{name:"錬金術のオーブ",short:"錬金術",perMap:1},{name:"高貴なオーブ",short:"高貴",perMap:2},{name:"ヴァールオーブ",short:"ヴァール",perMap:1}];
+const CHAOS_NAME="カオスオーブ";
+const STORE_KEY="poe2-hourly-public-v1";
+const $=id=>document.getElementById(id);
+const num=s=>{const v=parseFloat(s);return Number.isFinite(v)?v:0};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* Inline line icons (Lucide-style paths), matching the live tool. */
+const ICON_PATHS={
+  moon:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  play:'<path d="M6 3l14 9-14 9z"/>',
+  pause:'<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
+  refresh:'<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+  trash:'<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/>',
+  pencil:'<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/>',
+  plus:'<path d="M5 12h14"/><path d="M12 5v14"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  chevron:'<path d="m6 9 6 6 6-6"/>',
+  coins:'<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/>'
+};
+const icon=n=>'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICON_PATHS[n]+"</svg>";
+function normalizeName(s){return String(s||"").trim().toLowerCase().replace(/[\s・\-_()（）']/g,"")}
+function formatPrice(p){if(!Number.isFinite(p)||p<=0)return"0";if(p>=100)return String(Math.round(p*10)/10);if(p>=1)return String(Math.round(p*1000)/1000);if(p>=0.01)return String(Math.round(p*100000)/100000);return String(Math.round(p*10000000)/10000000)}
+function fmtDiv(n,signed=true){const a=Math.abs(n).toLocaleString("ja-JP",{minimumFractionDigits:2,maximumFractionDigits:2});if(n<0)return"-"+a;return signed&&n>0?"+"+a:a}
+function fmtClock(sec){const s=Math.max(0,Math.floor(sec)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;const mm=h>0?String(m).padStart(2,"0"):String(m);return(h>0?h+":":"")+mm+":"+String(x).padStart(2,"0")}
+function fmtDuration(sec){const m=Math.round(sec/60);if(m<60)return m+"分";return Math.floor(m/60)+"時間"+(m%60>0?m%60+"分":"")}
+
+/* ---- market (snapshot baked in; direct fetch attempted on update) ---- */
+let market=DATA.market;
+function marketItems(){return market.items.map(a=>{const ja=DATA.ja[a[0]];return{id:a[0],name:a[1],categoryJa:a[2],priceDiv:a[3],volumeDiv:a[4],nameJa:ja?ja[0]:null,aliases:ja?ja[1]:[]}})}
+let lookup=new Map();
+function buildLookup(){lookup=new Map();for(const it of marketItems()){for(const k of[it.name,it.nameJa||"",it.id,...it.aliases]){const n=normalizeName(k);if(n&&!lookup.has(n))lookup.set(n,it)}}}
+buildLookup();
+const marketFor=name=>lookup.get(normalizeName(name))||null;
+
+function iconHtml(name,id,size){
+  size=size||36;
+  const file=(id&&DATA.iconById[id])||DATA.iconByName[normalizeName(name)];
+  let tier=null;
+  if(file){
+    if(id&&id.indexOf("greater-")===0)tier="II";
+    else if(id&&id.indexOf("perfect-")===0&&id!=="perfect-flux")tier="III";
+    else if(/\(上級\)|（上級\)/.test(name))tier="II";
+    else if(/\(完全\)|（完全\)|\(完璧\)|（完璧\)/.test(name))tier="III";
+  }
+  const inner=file?'<img src="assets/currency/'+esc(file)+'" alt="" loading="lazy" style="width:'+(size-4)+'px;height:'+(size-4)+'px">'
+    :'<span aria-hidden="true" style="color:var(--dim);font-size:'+Math.round(size*.55)+'px;display:inline-flex">'+icon("coins")+"</span>";
+  return '<span class="icon-box" aria-hidden="true" style="width:'+size+'px;height:'+size+'px">'+inner+(tier?'<span class="icon-tier">'+tier+"</span>":"")+"</span>";
+}
+
+/* ---- state ---- */
+function freshDraft(){return{farmType:FARM_TYPES[0],farmDetail:"",runs:0,expenses:"",tabletChaos:"",mapCostAuto:true,manualMinutes:"",accumulatedSec:0,runningSince:null,startScanCount:0,endScanCount:0,
+  rows:DEFAULT_CURRENCIES.map(name=>{const it=marketFor(name);return{name,start:"",end:"",price:it?formatPrice(it.priceDiv):(name==="神のオーブ"?"1":""),manualPrice:false}})}}
+let state={draft:freshDraft(),sessions:[],todos:[],itemsOpen:false,marketCache:null};
+try{
+  const raw=localStorage.getItem(STORE_KEY);
+  if(raw){const p=JSON.parse(raw);if(p&&p.draft&&Array.isArray(p.draft.rows))state=p;}
+}catch(e){}
+if(state.marketCache&&state.marketCache.items&&state.marketCache.items.length){
+  market=state.marketCache;buildLookup();
+}
+if(state.draft)state.draft.expenses=""; /* その他経費（神）の旧入力を消す */
+if(!Array.isArray(state.sessions))state.sessions=[];
+if(!Array.isArray(state.todos))state.todos=[];
+state.todos=state.todos.filter(t=>t&&typeof t.text==="string");
+let saveTimer=null;
+function save(){clearTimeout(saveTimer);saveTimer=setTimeout(()=>{try{localStorage.setItem(STORE_KEY,JSON.stringify(state))}catch(e){}},250)}
+function saveNow(){try{localStorage.setItem(STORE_KEY,JSON.stringify(state))}catch(e){}}
+window.addEventListener("beforeunload",saveNow);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)saveNow()});
+
+/* apply auto prices to non-manual rows */
+function applyMarketPrices(){
+  for(const r of state.draft.rows){
+    const it=marketFor(r.name);
+    if(it&&!r.manualPrice)r.price=formatPrice(it.priceDiv);
+  }
+}
+applyMarketPrices();
+
+/* ---- calc ---- */
+function calc(){
+  const d=state.draft;
+  const elapsedSec=d.accumulatedSec+(d.runningSince!=null?Math.max(0,(Date.now()-d.runningSince)/1000):0);
+  const manualSec=num(d.manualMinutes)*60;
+  const durationSec=manualSec>0?manualSec:elapsedSec;
+  const rows=d.rows.map(r=>{const diff=num(r.end)-num(r.start);return{...r,diff,valueDiv:diff*num(r.price),marketItem:marketFor(r.name)}});
+  const stashDiv=rows.reduce((s,r)=>s+r.valueDiv,0);
+  const priceFor=name=>{const row=d.rows.find(r=>normalizeName(r.name)===normalizeName(name));if(row&&row.price.trim()!=="")return num(row.price);const it=marketFor(name);return it?it.priceDiv:0};
+  const perMapDiv=MAP_COST_ITEMS.reduce((s,it)=>s+it.perMap*priceFor(it.name),0);
+  const mapCostAuto=d.mapCostAuto!==false;
+  const mapCostDiv=mapCostAuto?d.runs*perMapDiv:0;
+  const chaosPriceDiv=priceFor(CHAOS_NAME);
+  const tabletChaosNum=num(d.tabletChaos);
+  const tabletDiv=tabletChaosNum*chaosPriceDiv;
+  const otherExpensesDiv=0; /* その他経費（神）入力欄は削除済み。旧ドラフトの値は計算に使わない */
+  const totalExpensesDiv=mapCostDiv-tabletDiv;
+  const netDiv=stashDiv-totalExpensesDiv;
+  return{elapsedSec,durationSec,rows,stashDiv,perMapDiv,mapCostAuto,mapCostDiv,chaosPriceDiv,tabletChaosNum,tabletDiv,otherExpensesDiv,totalExpensesDiv,netDiv,
+    divPerHour:durationSec>0?netDiv/(durationSec/3600):0,
+    missingPrice:rows.some(r=>r.diff!==0&&r.price.trim()===""),
+    missingExpensePrice:(mapCostAuto&&d.runs>0&&perMapDiv<=0)||(tabletChaosNum!==0&&chaosPriceDiv<=0)};
+}
+
+/* ---- expense panel (shared markup; tablet ＋ = spent) ---- */
+function tabletDisplay(v){const t=String(v||"").trim();if(!t)return"";if(t[0]==="-")return"+"+t.slice(1);if(t[0]==="+")return"-"+t.slice(1);return"-"+t}
+function tabletTyped(v){const t=String(v).trim();if(!t)return"";if(t[0]==="+")return"-"+t.slice(1);if(t[0]==="-")return"+"+t.slice(1);return"-"+t}
+function expenseHtml(prefix,showOther){
+  return '<div class="expense" id="'+prefix+'-expense">'
+  +'<div class="row-flex" style="justify-content:space-between"><strong>経費</strong><span class="num small">合計 <strong style="font-size:1rem;color:var(--text)" data-x="total"></strong></span></div>'
+  +'<label class="check-line"><input type="checkbox" data-x="map-auto"><span><span style="font-size:.85rem;font-weight:700">マップ経費を試行回数で自動計上</span><span class="small" style="display:block">1マップにつき錬金術1・高貴2・ヴァール1。周回数（マップ試行回数）に連動して数えます。</span></span></label>'
+  +'<div class="num row-flex" data-x="map-line" style="font-size:.85rem;margin-top:.5rem"></div>'
+  +'<div class="'+(showOther?"grid2":"")+'" style="'+(showOther?"":"max-width:26rem;margin-top:.75rem")+'"><div>'
+  +'<label class="label" for="'+prefix+'-tablet">タブレット経費（カオス・＋＝使った分）</label>'
+  +'<div class="row-flex" style="flex-wrap:nowrap"><button type="button" class="btn btn-ghost btn-sm" data-x="tablet-minus" aria-label="タブレット経費のカオスを1減らす">−</button>'
+  +iconHtml(CHAOS_NAME,"chaos",32)
+  +'<input id="'+prefix+'-tablet" class="input num" data-x="tablet" inputmode="decimal" placeholder="0" style="text-align:center" aria-label="タブレット経費のカオス（＋は使った分、−は増えた分）">'
+  +'<span class="small" style="white-space:nowrap">カオス</span><button type="button" class="btn btn-ghost btn-sm" data-x="tablet-plus" aria-label="タブレット経費のカオスを1増やす">＋</button></div>'
+  +'<p class="num small" data-x="tablet-note" style="margin:.25rem 0 0"></p></div>'
+  +(showOther?'<div><label class="label" for="'+prefix+'-other">その他経費（神）</label>'
+  +'<input id="'+prefix+'-other" class="input num" data-x="other" inputmode="decimal" placeholder="0" style="text-align:center">'
+  +'<p class="small" style="margin:.25rem 0 0">マップ・タブレット以外の経費だけ入れてください。</p></div>':"")+'</div>'
+  +'<p class="msg-warn hidden" data-x="missing">経費の単価が未取得のものがあります。その分は0神として計算中です。相場を更新するか、アイテム行に単価を入れてください。</p>'
+  +'<p class="small" style="margin:.5rem 0 0">単価は各アイテム行の単価（相場から自動取得）を使います。アイテム個数の増減でも同じ消費を数えると二重になるので、その分は該当行の個数を空欄にするか、自動計上を切ってください。</p>'
+  +"</div>";
+}
+/* bind an expense panel to a model {runs(),mapCostAuto,tabletChaos,expenses,perMapDiv(),chaosPriceDiv(),missing(),onChange} */
+function bindExpense(root,model){
+  const q=s=>root.querySelector('[data-x="'+s+'"]');
+  const sync=()=>{
+    const runs=model.runs(),perMap=model.perMapDiv(),chaos=model.chaosPriceDiv();
+    const mapDiv=model.mapCostAuto?runs*perMap:0;
+    const total=num(model.expenses)+mapDiv-num(model.tabletChaos)*chaos;
+    q("total").textContent=fmtDiv(total,false)+" 神";
+    q("map-auto").checked=model.mapCostAuto;
+    q("map-line").style.opacity=model.mapCostAuto?"1":".5";
+    q("map-line").innerHTML=MAP_COST_ITEMS.map(it=>'<span class="row-flex" style="gap:.35rem">'+iconHtml(it.name,null,28)+esc(it.short)+" ×"+(runs*it.perMap)+"</span>").join("")
+      +'<span>= <strong>'+fmtDiv(mapDiv,false)+' 神</strong><span class="small">（1マップ '+formatPrice(perMap)+" 神"+(model.mapCostAuto?"":"・計上しません")+"）</span></span>";
+    const t=q("tablet");
+    if(document.activeElement!==t)t.value=tabletDisplay(model.tabletChaos);
+    const expense=-num(model.tabletChaos),contrib=-expense*chaos;
+    q("tablet-note").innerHTML=chaos>0
+      ?"単価 "+formatPrice(chaos)+" 神 × "+(expense>0?"+"+expense:expense)+' = <strong style="color:'+(contrib>0?"var(--gain)":contrib<0?"var(--loss)":"inherit")+'">'+fmtDiv(contrib)+" 神</strong>"
+      :"カオスの単価が未取得のため、0神で計算中です。";
+    const o=q("other");
+    if(o&&document.activeElement!==o)o.value=model.expenses;
+    q("missing").classList.toggle("hidden",!model.missing());
+  };
+  q("map-auto").addEventListener("change",e=>{model.mapCostAuto=e.target.checked;model.onChange()});
+  q("tablet").addEventListener("input",e=>{model.tabletChaos=tabletTyped(e.target.value);model.onChange(true)});
+  q("tablet-minus").addEventListener("click",()=>{model.tabletChaos=String(-((-num(model.tabletChaos))-1));model.onChange()});
+  q("tablet-plus").addEventListener("click",()=>{model.tabletChaos=String(-((-num(model.tabletChaos))+1));model.onChange()});
+  const otherInput=q("other");
+  if(otherInput)otherInput.addEventListener("input",e=>{model.expenses=e.target.value;model.onChange(true)});
+  return sync;
+}
+
+
+/* ---- main draft UI ---- */
+const d=()=>state.draft;
+let syncExpense=null;
+function renderFarmTypes(){
+  const sel=$("farm-type");
+  const types=FARM_TYPES.includes(d().farmType)?FARM_TYPES:[...FARM_TYPES,d().farmType];
+  sel.innerHTML=types.map(t=>'<option value="'+esc(t)+'">'+esc(t)+"</option>").join("");
+  sel.value=d().farmType;
+}
+function renderRows(animate){
+  const c=calc();
+  const list=$("item-list");
+  list.innerHTML=c.rows.map((r,i)=>{
+    const valColor=r.diff!==0&&r.price.trim()===""?"var(--ember)":r.valueDiv>0?"var(--gain)":r.valueDiv<0?"var(--loss)":"var(--dim)";
+    const valText=r.diff!==0&&r.price.trim()===""?"単価?":fmtDiv(r.valueDiv)+" 神";
+    const auto=r.marketItem?(r.manualPrice
+      ?'<button type="button" class="auto-note" data-act="auto" data-i="'+i+'" aria-label="'+esc(r.name)+'の単価を自動取得に戻す">手入力中・自動単価に戻す</button>'
+      :'<span class="auto-note">自動単価</span>'):"";
+    const delay=state.itemsOpen?Math.min(Math.floor(i/2)*24,360):Math.max(0,240-Math.floor(i/2)*12);
+    return '<li class="item-row" style="opacity:'+(state.itemsOpen?1:0)+";transform:translateY("+(state.itemsOpen?0:8)+"px);transition-delay:"+(animate?delay:0)+'ms">'
+    +'<div class="item-name">'+iconHtml(r.name,r.marketItem?r.marketItem.id:null,36)
+    +'<div style="min-width:0;flex:1"><input class="input" data-f="name" data-i="'+i+'" value="'+esc(r.name)+'" aria-label="'+(i+1)+'行目のアイテム名">'+auto+"</div></div>"
+    +'<div class="item-value num" data-val="'+i+'" style="color:'+valColor+'">'+valText+"</div>"
+    +'<label class="f-start"><span class="mini-label">開始</span><input class="input num" data-f="start" data-i="'+i+'" inputmode="decimal" placeholder="0" value="'+esc(r.start)+'" style="text-align:center" aria-label="'+esc(r.name||(i+1)+"行目")+'の開始個数"></label>'
+    +'<label class="f-end"><span class="mini-label">終了</span><input class="input num" data-f="end" data-i="'+i+'" inputmode="decimal" placeholder="0" value="'+esc(r.end)+'" style="text-align:center" aria-label="'+esc(r.name||(i+1)+"行目")+'の終了個数"></label>'
+    +'<label class="f-price"><span class="mini-label">単価（神）</span><input class="input num" data-f="price" data-i="'+i+'" inputmode="decimal" placeholder="—" value="'+esc(r.price)+'" style="text-align:center" aria-label="'+esc(r.name||(i+1)+"行目")+'の単価（神換算）"></label>'
+    +'<span class="del-cell"><button type="button" class="del-btn" data-act="del" data-i="'+i+'" aria-label="'+esc(r.name||(i+1)+"行目")+'の行を削除">'+icon("trash")+"</button></span>"
+    +"</li>";
+  }).join("");
+}
+/* Like the live tool: the record button appears only after at least
+   one end screenshot has been read and applied. */
+function renderFinishGate(){
+  const canFinish=(d().endScanCount||0)>=1;
+  $("finish-btn").classList.toggle("hidden",!canFinish);
+  $("finish-note").classList.toggle("hidden",!canFinish);
+  $("finish-gate").classList.toggle("hidden",canFinish);
+}
+function updateSummary(){
+  const c=calc(),draft=d();
+  const running=draft.runningSince!=null;
+  const clock=$("clock");
+  clock.textContent=fmtClock(c.elapsedSec);
+  clock.classList.toggle("running",running);
+  clock.setAttribute("aria-label","経過時間 "+fmtClock(c.elapsedSec));
+  const net=$("hero-net");net.textContent=fmtDiv(c.netDiv)+" 神";net.style.color=c.netDiv>=0?"var(--gain)":"var(--loss)";
+  const rate=$("hero-rate");rate.textContent=c.durationSec>0?fmtDiv(c.divPerHour)+" 神/時":"—";rate.style.color=c.divPerHour>=0?"var(--gain)":"var(--loss)";
+  $("hero-per-run-wrap").classList.toggle("hidden",!(draft.runs>0));
+  if(draft.runs>0)$("hero-per-run").textContent=fmtDiv(c.netDiv/draft.runs)+" 神";
+  $("timer-btn").innerHTML=running?icon("pause")+"一時停止":c.elapsedSec>0?icon("play")+"再開":icon("play")+"計測開始";
+  renderFinishGate();
+  $("items-summary").textContent=c.rows.length+"件・変化 "+c.rows.filter(r=>r.diff!==0).length+"件・差分 "+fmtDiv(c.stashDiv)+" 神";
+  $("missing-price").classList.toggle("hidden",!c.missingPrice);
+  /* row values */
+  c.rows.forEach((r,i)=>{
+    const el=document.querySelector('[data-val="'+i+'"]');
+    if(el){el.textContent=r.diff!==0&&r.price.trim()===""?"単価?":fmtDiv(r.valueDiv)+" 神";
+      el.style.color=r.diff!==0&&r.price.trim()===""?"var(--ember)":r.valueDiv>0?"var(--gain)":r.valueDiv<0?"var(--loss)":"var(--dim)";}
+  });
+  const eq=$("equation");
+  if(c.mapCostDiv!==0||c.tabletDiv!==0||c.otherExpensesDiv!==0){
+    eq.classList.remove("hidden");
+    let h="<span><strong style=\"color:var(--text)\">"+fmtDiv(c.stashDiv)+" 神</strong></span>";
+    if(c.mapCostDiv!==0)h+="<span>−マップ経費 <strong style=\"color:var(--text)\">"+fmtDiv(c.mapCostDiv,false)+" 神</strong></span>";
+    if(c.tabletDiv!==0){const e=-c.tabletChaosNum;h+="<span>タブレット（カオス"+(e>0?"+"+e:e)+"） <strong style=\"color:var(--text)\">"+fmtDiv(c.tabletDiv)+" 神</strong></span>"}
+    if(c.otherExpensesDiv!==0)h+="<span>−その他経費 <strong style=\"color:var(--text)\">"+fmtDiv(c.otherExpensesDiv,false)+" 神</strong></span>";
+    h+="<span>＝純利益 <strong style=\"color:"+(c.netDiv>=0?"var(--gain)":"var(--loss)")+"\">"+fmtDiv(c.netDiv)+" 神</strong></span>";
+    eq.innerHTML=h;
+  }else{eq.classList.add("hidden");eq.innerHTML=""}
+  if(syncExpense)syncExpense();
+}
+function refresh(animateRows){renderRows(animateRows);updateSummary();save()}
+
+function setItemsOpen(open,animate){
+  state.itemsOpen=open;
+  const wrap=$("item-list-wrap");
+  wrap.style.gridTemplateRows=open?"1fr":"0fr";
+  wrap.style.opacity=open?"1":"0";
+  wrap.inert=!open;
+  wrap.setAttribute("aria-hidden",String(!open));
+  $("items-toggle").setAttribute("aria-expanded",String(open));
+  $("items-toggle-label").textContent=open?"折り畳む":"展開する";
+  $("items-chev").style.transform=open?"rotate(180deg)":"";
+  renderRows(animate);
+  save();
+}
+
+/* timer */
+function startTimer(atMs){
+  const draft=d();
+  if(draft.runningSince!=null)return;
+  const startedAt=atMs||Date.now();
+  /* Fresh start: fill empty start counts from previous session's end.
+     Entered counts are never overwritten. */
+  let filled=0;
+  const last=state.sessions[0];
+  if(draft.accumulatedSec===0&&!(draft.startScanCount>0)&&last){
+    const endByName=new Map();
+    for(const b of last.breakdown||[]){const k=normalizeName(b.name);if(k)endByName.set(k,(endByName.get(k)||0)+b.end)}
+    const used=new Set();
+    for(const r of draft.rows){
+      if(r.start.trim()!=="")continue;
+      const k=normalizeName(r.name),end=endByName.get(k);
+      if(end==null||end<=0||used.has(k))continue;
+      used.add(k);r.start=String(end);filled++;
+    }
+  }
+  draft.runningSince=startedAt;
+  if(filled>0){
+    const m=$("autofill-msg");
+    m.textContent="開始個数が未入力のため、前回終了時の個数を開始個数に自動入力しました（"+filled+"件）。入っていた個数は上書きしていません。";
+    m.classList.remove("hidden");
+    renderRows(false);
+  }
+  updateSummary();save();
+}
+function pauseTimer(atMs){
+  const draft=d();
+  if(draft.runningSince==null)return;
+  const at=atMs||Date.now();
+  draft.accumulatedSec+=Math.max(0,(at-draft.runningSince)/1000);
+  draft.runningSince=null;
+  updateSummary();save();
+}
+$("timer-btn").addEventListener("click",()=>{
+  if(d().runningSince!=null)pauseTimer();else startTimer();
+});
+$("timer-reset").addEventListener("click",()=>{d().accumulatedSec=0;d().runningSince=null;updateSummary();save()});
+setInterval(()=>{if(d().runningSince!=null)updateSummary()},500);
+
+/* draft fields */
+$("farm-type").addEventListener("change",e=>{d().farmType=e.target.value;save()});
+$("farm-detail").addEventListener("input",e=>{d().farmDetail=e.target.value;save()});
+$("manual-minutes").addEventListener("input",e=>{d().manualMinutes=e.target.value;updateSummary();save()});
+function setRuns(v){d().runs=Math.max(0,Math.floor(v)||0);$("runs").value=d().runs===0?"":String(d().runs);updateSummary();save()}
+$("runs").addEventListener("input",e=>{d().runs=Math.max(0,Math.floor(num(e.target.value)));updateSummary();save()});
+$("runs-minus").addEventListener("click",()=>setRuns(d().runs-1));
+$("runs-plus").addEventListener("click",()=>setRuns(d().runs+1));
+
+/* item rows events (delegated) */
+$("item-list").addEventListener("input",e=>{
+  const el=e.target.closest("[data-f]");if(!el)return;
+  const i=+el.dataset.i,f=el.dataset.f,row=d().rows[i];if(!row)return;
+  row[f]=el.value;
+  if(f==="price")row.manualPrice=true;
+  if(f==="name"){
+    const it=marketFor(el.value);
+    if(it&&!row.manualPrice){
+      row.price=formatPrice(it.priceDiv);
+      const p=document.querySelector('[data-f="price"][data-i="'+i+'"]');
+      if(p)p.value=row.price;
+    }
+  }
+  updateSummary();save();
+});
+$("item-list").addEventListener("change",e=>{
+  const el=e.target.closest('[data-f="name"]');if(!el)return;
+  renderRows(false);updateSummary();
+});
+$("item-list").addEventListener("click",e=>{
+  const btn=e.target.closest("[data-act]");if(!btn)return;
+  const i=+btn.dataset.i;
+  if(btn.dataset.act==="del"){d().rows.splice(i,1);refresh(false)}
+  if(btn.dataset.act==="auto"){const r=d().rows[i],it=r&&marketFor(r.name);if(it){r.price=formatPrice(it.priceDiv);r.manualPrice=false;refresh(false)}}
+});
+$("add-row").addEventListener("click",()=>{
+  d().rows.push({name:"",start:"",end:"",price:"",manualPrice:false});
+  if(!state.itemsOpen)setItemsOpen(true,true);else refresh(false);
+  const inputs=document.querySelectorAll('#item-list [data-f="name"]');
+  const last=inputs[inputs.length-1];if(last)last.focus();
+});
+$("items-toggle").addEventListener("click",()=>setItemsOpen(!state.itemsOpen,true));
+
+/* expense panel for draft */
+$("expense-slot").innerHTML=expenseHtml("draft");
+syncExpense=bindExpense($("draft-expense"),{
+  runs:()=>d().runs,
+  get mapCostAuto(){return d().mapCostAuto!==false},set mapCostAuto(v){d().mapCostAuto=v},
+  get tabletChaos(){return d().tabletChaos||""},set tabletChaos(v){d().tabletChaos=v},
+  get expenses(){return d().expenses||""},set expenses(v){d().expenses=v},
+  perMapDiv:()=>calc().perMapDiv,chaosPriceDiv:()=>calc().chaosPriceDiv,
+  missing:()=>calc().missingExpensePrice,
+  onChange:()=>{updateSummary();save()}
+});
+
+
+/* ---- market UI ---- */
+function renderMarket(){
+  const when=market.fetchedAt?new Date(market.fetchedAt).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}):"";
+  $("market-summary").innerHTML=
+    (market.chaosPerDivine!=null?"1神 = <strong>"+market.chaosPerDivine.toFixed(1)+" カオス</strong> ":"")
+    +(market.exaltedPerDivine!=null?"= <strong>"+market.exaltedPerDivine.toFixed(1)+" 高貴</strong>":"");
+  $("market-meta").textContent=(market.league||"")+(when?"・"+when+"取得":"");
+  $("market-note").textContent="GGGのカレンシー交換データをpoe.ninja経由で取得した相場です。「相場を更新」でこのブラウザから直接取り直しを試みます（ブラウザの制限で取れない場合は、表示中の取得時点の相場を使い、単価は手入力で上書きできます）。";
+}
+const MARKET_CATEGORIES=[["Currency","カレンシー"],["Expedition","エクスペディション"],["Fragments","フラグメント"],["Ritual","オーメン"],["Essences","エッセンス"],["SoulCores","ソウルコア"],["Runes","ルーン"],["Abyss","アビス"],["UncutGems","未カットジェム"],["LineageSupportGems","リネージュ"],["Delirium","液体の感情"],["Breach","触媒"],["Verisium","ヴェリシウム"],["Idols","アイドル"],["Forgemarks","フォージマーク"]];
+async function fetchMarketDirect(){
+  const base="https://poe.ninja";
+  const leagues=await(await fetch(base+"/poe2/api/economy/leagues")).json();
+  const league=leagues&&leagues[0]&&leagues[0].id;
+  if(!league)throw new Error("league");
+  const byId=new Map();let divineRaw=null,chaosRaw=null,exaltedRaw=null,ok=0;
+  const results=await Promise.allSettled(MARKET_CATEGORIES.map(async([type,ja])=>{
+    const q=new URLSearchParams({league,type});
+    const data=await(await fetch(base+"/poe2/api/economy/exchange/current/overview?"+q.toString())).json();
+    return{type,ja,data};
+  }));
+  for(const r of results){
+    if(r.status!=="fulfilled")continue;ok++;
+    const{type,ja,data}=r.value;
+    const names=new Map((data.items||[]).map(i=>[i.id,i.name]));
+    for(const line of data.lines||[]){
+      const pv=line.primaryValue;
+      if(typeof pv!=="number"||!Number.isFinite(pv)||pv<0)continue;
+      if(type==="Currency"){if(line.id==="divine")divineRaw=pv;if(line.id==="chaos")chaosRaw=pv;if(line.id==="exalted")exaltedRaw=pv}
+      const vol=typeof line.volumePrimaryValue==="number"?line.volumePrimaryValue:0;
+      const item=[line.id,names.get(line.id)||line.id,ja,pv,vol];
+      const ex=byId.get(line.id);
+      if(!ex||vol>ex[4])byId.set(line.id,item);
+    }
+  }
+  if(ok===0||byId.size===0)throw new Error("empty");
+  const factor=divineRaw&&divineRaw>0?1/divineRaw:1;
+  const items=[...byId.values()].sort((a,b)=>b[4]-a[4]).map(a=>[a[0],a[1],a[2],a[3]*factor,a[4]*factor]);
+  return{league,fetchedAt:Date.now(),
+    chaosPerDivine:divineRaw&&chaosRaw?divineRaw/chaosRaw:null,
+    exaltedPerDivine:divineRaw&&exaltedRaw?divineRaw/exaltedRaw:null,items};
+}
+$("market-refresh").addEventListener("click",async()=>{
+  const btn=$("market-refresh"),err=$("market-error");
+  btn.disabled=true;btn.textContent="更新中…";err.classList.add("hidden");
+  try{
+    market=await fetchMarketDirect();
+    state.marketCache=market;buildLookup();applyMarketPrices();
+    renderMarket();refresh(false);
+  }catch(e){
+    err.textContent="このブラウザからは相場を直接取得できませんでした。表示中の取得時点の相場を使います。単価は各行で手入力に上書きできます。";
+    err.classList.remove("hidden");
+  }finally{btn.disabled=false;btn.innerHTML=icon("refresh")+"相場を更新"}
+});
+/* ---- finish session ---- */
+$("finish-btn").addEventListener("click",()=>{
+  const c=calc(),err=$("finish-error");
+  if(c.durationSec<1){
+    err.textContent="計測時間が0です。タイマーを回すか、分数を手動入力してください。";
+    err.classList.remove("hidden");return;
+  }
+  err.classList.add("hidden");
+  const draft=d();
+  const session={
+    id:Date.now()+"-"+Math.random().toString(36).slice(2,8),
+    createdAt:new Date().toISOString(),
+    farmType:draft.farmType,farmDetail:draft.farmDetail.trim(),
+    durationSec:Math.round(c.durationSec),runs:draft.runs,
+    netDiv:c.netDiv,expensesDiv:c.totalExpensesDiv,
+    mapCostAuto:c.mapCostAuto,mapCostPerRunDiv:c.perMapDiv,
+    tabletChaos:c.tabletChaosNum,tabletChaosPriceDiv:c.chaosPriceDiv,
+    extraIncomeDiv:0,note:"",
+    breakdown:c.rows.filter(r=>r.name.trim()!=="").map(r=>({name:r.name.trim(),start:num(r.start),end:num(r.end),price:num(r.price),valueDiv:r.valueDiv}))
+  };
+  state.sessions.unshift(session);
+  /* next draft: end counts become start counts */
+  state.draft={...freshDraft(),farmType:draft.farmType,farmDetail:draft.farmDetail,mapCostAuto:draft.mapCostAuto!==false,
+    rows:draft.rows.map(r=>({...r,start:r.end,end:""}))};
+  applyMarketPrices();
+  syncDraftFields();refresh(false);renderRecords();saveNow();
+  $("records-h").scrollIntoView({behavior:"smooth",block:"start"});
+});
+function syncDraftFields(){
+  renderFarmTypes();
+  $("farm-detail").value=d().farmDetail||"";
+  $("runs").value=d().runs===0?"":String(d().runs);
+  $("manual-minutes").value=d().manualMinutes||"";
+  if(typeof renderScanCounts==="function")renderScanCounts();
+}
+
+
+/* ---- records ---- */
+let expandedId=null,editingId=null,confirmDeleteId=null;
+function sessionRate(s){return s.durationSec>0?s.netDiv/(s.durationSec/3600):0}
+function renderRecords(){
+  const body=$("records-body"),sessions=state.sessions;
+  if(sessions.length===0){
+    body.innerHTML='<p class="small" style="font-size:.85rem;margin:.75rem 0 0">まだ記録がありません。上のツールで1セッション測ると、ここに時給の履歴とファーム別の比較が溜まっていきます。</p>';
+    return;
+  }
+  const totalSec=sessions.reduce((s,x)=>s+x.durationSec,0);
+  const totalRuns=sessions.reduce((s,x)=>s+x.runs,0);
+  const totalNet=sessions.reduce((s,x)=>s+x.netDiv,0);
+  const avgRate=totalSec>0?totalNet/(totalSec/3600):0;
+  const byFarm=new Map();
+  for(const s of sessions){const cur=byFarm.get(s.farmType)||{sec:0,net:0,count:0};cur.sec+=s.durationSec;cur.net+=s.netDiv;cur.count++;byFarm.set(s.farmType,cur)}
+  const farmStats=[...byFarm.entries()].map(([type,v])=>({type,...v,rate:v.sec>0?v.net/(v.sec/3600):0})).sort((a,b)=>b.rate-a.rate);
+  const maxRate=Math.max(0.01,...farmStats.map(f=>Math.abs(f.rate)));
+  const groups=[];
+  for(const s of sessions){
+    const dt=new Date(s.createdAt),key=dt.getFullYear()+"-"+dt.getMonth()+"-"+dt.getDate();
+    let g=groups.find(x=>x.key===key);
+    if(!g){g={key,label:dt.toLocaleDateString("ja-JP",{month:"long",day:"numeric",weekday:"short"}),sessions:[],sec:0,net:0,runs:0};groups.push(g)}
+    g.sessions.push(s);g.sec+=s.durationSec;g.net+=s.netDiv;g.runs+=s.runs;
+  }
+  let h='<div class="stats num">'
+    +'<div class="stat"><div class="k">通算純利益</div><div class="v" style="color:'+(totalNet>=0?"var(--gain)":"var(--loss)")+'">'+fmtDiv(totalNet)+' 神</div></div>'
+    +'<div class="stat"><div class="k">平均時給</div><div class="v">'+fmtDiv(avgRate,false)+' 神/時</div></div>'
+    +'<div class="stat"><div class="k">計測時間</div><div class="v">'+fmtDuration(totalSec)+"</div></div>"
+    +'<div class="stat"><div class="k">マップ使用回数</div><div class="v">'+totalRuns+"回</div></div>"
+    +'<div class="stat"><div class="k">1マップあたり時間</div><div class="v">'+(totalRuns>0?fmtDuration(totalSec/totalRuns):"—")+"</div></div></div>";
+  if(farmStats.length>1){
+    h+='<h3 class="small" style="margin:1.25rem 0 0;font-size:.85rem">ファーム別 時給比較</h3><ul class="farm-bars">'
+      +farmStats.map(f=>'<li><div class="row-flex" style="justify-content:space-between;font-size:.85rem"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(f.type)+'</span>'
+        +'<span class="num" style="font-weight:700">'+fmtDiv(f.rate,false)+' 神/時<span class="small" style="font-weight:400;margin-left:.5rem">'+f.count+"回・"+fmtDuration(f.sec)+"</span></span></div>"
+        +'<div class="bar"><div style="width:'+Math.min(100,Math.abs(f.rate)/maxRate*100)+"%;"+(f.rate<0?"background:var(--loss)":"")+'"></div></div></li>').join("")+"</ul>";
+  }
+  h+=groups.map(g=>{
+    const dayRate=g.sec>0?g.net/(g.sec/3600):0;
+    return '<div class="day-group"><div class="day-band"><h3 style="margin:0;font-size:1.05rem">'+esc(g.label)
+      +'<span class="small" style="font-weight:400;margin-left:.5rem">'+g.sessions.length+"回・"+fmtDuration(g.sec)+(g.runs>0?"・マップ"+g.runs+"回":"")+"</span></h3>"
+      +'<span class="num" style="font-size:.85rem"><strong style="color:'+(g.net>=0?"var(--gain)":"var(--loss)")+'">'+fmtDiv(g.net)+' 神</strong>'
+      +'<span class="small" style="margin-left:.5rem">平均 '+fmtDiv(dayRate,false)+" 神/時</span></span></div>"
+      +'<ul class="session-list">'+g.sessions.map(sessionHtml).join("")+"</ul></div>";
+  }).join("");
+  body.innerHTML=h;
+  if(editingId)bindEditForm();
+}
+function sessionHtml(s){
+  const expanded=expandedId===s.id;
+  const date=new Date(s.createdAt).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
+  let h='<li class="session-item'+(expanded?" expanded":"")+'">'
+    +'<button type="button" class="session-head" data-session="'+esc(s.id)+'" aria-expanded="'+expanded+'" aria-label="'+esc(s.farmType)+'の記録詳細を'+(expanded?"閉じる":"開く")+'">'
+    +'<span style="min-width:0;flex:1"><span style="display:block;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(s.farmType)
+    +(s.farmDetail?'<span class="small" style="font-weight:400;margin-left:.5rem">'+esc(s.farmDetail)+"</span>":"")+"</span>"
+    +'<span class="num small" style="display:block;margin-top:2px">'+date+"・"+fmtDuration(s.durationSec)+(s.runs>0?"・マップ"+s.runs+"回":"")+(s.note?"・"+esc(s.note):"")+"</span></span>"
+    +'<span class="num" style="text-align:right;flex-shrink:0"><span style="display:block;font-weight:800;color:'+(s.netDiv>=0?"var(--gain)":"var(--loss)")+'">'+fmtDiv(s.netDiv)+' 神</span>'
+    +'<span class="small">'+fmtDiv(sessionRate(s),false)+" 神/時</span></span>"
+    +'<span class="session-chev" aria-hidden="true"'+(expanded?' style="transform:rotate(180deg)"':"")+">"+icon("chevron")+"</span></button>";
+  if(expanded&&editingId===s.id)h+=editFormHtml(s);
+  else if(expanded){
+    const changed=(s.breakdown||[]).filter(b=>b.end!==b.start);
+    const mapDiv=s.mapCostAuto?s.runs*s.mapCostPerRunDiv:0;
+    const tabletDiv=s.tabletChaos*s.tabletChaosPriceDiv;
+    const other=s.expensesDiv-mapDiv+tabletDiv;
+    const hasDetail=mapDiv!==0||s.tabletChaos!==0;
+    h+='<div class="session-detail">'
+      +(changed.length?'<ul class="changed-list num">'+changed.map(b=>'<li><span class="row-flex" style="gap:.5rem;min-width:0">'+iconHtml(b.name,null,24)
+        +'<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(b.name)+' <span style="color:var(--dim)">'+b.start+" → "+b.end+"</span></span></span>"
+        +'<span style="color:'+(b.valueDiv>=0?"var(--gain)":"var(--loss)")+'">'+fmtDiv(b.valueDiv)+" 神</span></li>").join("")+"</ul>"
+        :'<p class="small" style="margin:0">個数の変化はありませんでした。</p>')
+      +'<div class="num small" style="display:flex;flex-wrap:wrap;gap:.25rem 1rem;border-top:1px solid var(--border);padding-top:.5rem;margin-top:.5rem">';
+    if(s.extraIncomeDiv)h+="<span>売却益等 "+fmtDiv(s.extraIncomeDiv)+" 神</span>";
+    if(mapDiv!==0)h+="<span>マップ経費 -"+fmtDiv(mapDiv,false)+" 神（"+s.runs+"回×錬金術1・高貴2・ヴァール1）</span>";
+    if(s.tabletChaos!==0){const e=-s.tabletChaos;h+="<span>タブレット カオス"+(e>0?"+"+e:e)+"（"+fmtDiv(tabletDiv)+" 神）</span>"}
+    if(hasDetail){if(Math.abs(other)>0.000001)h+="<span>その他経費 -"+fmtDiv(other,false)+" 神</span>"}
+    else if(s.expensesDiv!==0)h+="<span>経費 -"+fmtDiv(s.expensesDiv,false)+" 神</span>";
+    if(s.runs>0)h+="<span>1周あたり "+fmtDiv(s.netDiv/s.runs)+" 神</span>";
+    h+='</div><div class="row-flex" style="justify-content:flex-end;margin-top:.75rem">'
+      +(confirmDeleteId===s.id
+        ?'<span class="small" style="color:var(--loss);font-weight:700">この記録を消しますか？</span><button type="button" class="btn btn-ghost btn-sm" data-del-confirm="'+esc(s.id)+'" style="color:var(--loss)">消す</button><button type="button" class="btn btn-ghost btn-sm" data-del-cancel="1">やめる</button>'
+        :'<button type="button" class="btn btn-ghost btn-sm" data-del="'+esc(s.id)+'" style="color:var(--loss)">記録を削除</button>')
+      +'<button type="button" class="btn btn-ghost btn-sm" data-edit="'+esc(s.id)+'">'+icon("pencil")+"記録を訂正</button></div></div>";
+  }
+  return h+"</li>";
+}
+$("records-body").addEventListener("click",e=>{
+  const head=e.target.closest("[data-session]");
+  const edit=e.target.closest("[data-edit]");
+  const del=e.target.closest("[data-del]");
+  const delC=e.target.closest("[data-del-confirm]");
+  const delX=e.target.closest("[data-del-cancel]");
+  if(edit){editingId=edit.dataset.edit;confirmDeleteId=null;renderRecords();return}
+  if(del){confirmDeleteId=del.dataset.del;renderRecords();return}
+  if(delX){confirmDeleteId=null;renderRecords();return}
+  if(delC){state.sessions=state.sessions.filter(s=>s.id!==delC.dataset.delConfirm);confirmDeleteId=null;expandedId=null;saveNow();renderRecords();syncDraftFields();return}
+  if(head){const id=head.dataset.session;expandedId=expandedId===id?null:id;if(expandedId!==id)editingId=null;confirmDeleteId=null;renderRecords()}
+});
+
+/* ---- session edit ---- */
+let editModel=null;
+function editFormHtml(s){
+  const other=s.expensesDiv-(s.mapCostAuto?s.runs*s.mapCostPerRunDiv:0)+s.tabletChaos*s.tabletChaosPriceDiv;
+  const rounded=Math.round(other*1e6)/1e6;
+  const dt=new Date(s.createdAt),pad=n=>String(n).padStart(2,"0");
+  editModel={
+    id:s.id,farmType:s.farmType,farmDetail:s.farmDetail,
+    minutes:String(Math.round(s.durationSec/60*10)/10),
+    runs:s.runs===0?"":String(s.runs),
+    expenses:rounded===0?"":String(rounded),
+    mapCostAuto:s.mapCostAuto,tabletChaos:s.tabletChaos===0?"":String(s.tabletChaos),
+    extraIncome:s.extraIncomeDiv===0?"":String(s.extraIncomeDiv),note:s.note||"",
+    date:dt.getFullYear()+"-"+pad(dt.getMonth()+1)+"-"+pad(dt.getDate()),
+    rows:(s.breakdown||[]).map(b=>({name:b.name,start:String(b.start),end:String(b.end),price:String(b.price)})),
+    orig:s
+  };
+  const types=FARM_TYPES.includes(s.farmType)?FARM_TYPES:[...FARM_TYPES,s.farmType];
+  return '<div class="edit-form" id="edit-form"><strong>記録を訂正</strong>'
+    +'<div class="grid2">'
+    +'<div><label class="label" for="edit-type">何のファーム？</label><select id="edit-type" class="input">'
+    +types.map(t=>'<option value="'+esc(t)+'"'+(t===s.farmType?" selected":"")+">"+esc(t)+"</option>").join("")+"</select></div>"
+    +'<div><label class="label" for="edit-detail">詳細（島・ティア・条件など）</label><input id="edit-detail" class="input" value="'+esc(s.farmDetail)+'"></div>'
+    +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem">'
+    +'<div><label class="label" for="edit-minutes">計測時間（分）</label><input id="edit-minutes" class="input num" inputmode="decimal" style="text-align:center" value="'+esc(editModel.minutes)+'"></div>'
+    +'<div><label class="label" for="edit-runs">周回数</label><input id="edit-runs" class="input num" inputmode="numeric" placeholder="0" style="text-align:center" value="'+esc(editModel.runs)+'"></div></div>'
+    +'<div><label class="label" for="edit-date">記録日</label><input id="edit-date" type="date" class="input" value="'+esc(editModel.date)+'"></div>'
+    +'<div><label class="label" for="edit-note">メモ</label><input id="edit-note" class="input" value="'+esc(editModel.note)+'"></div>'
+    +"</div>"
+    +'<p class="small" style="margin:1rem 0 0;font-weight:700">アイテムの個数と単価（神換算）</p>'
+    +'<ul class="edit-rows" id="edit-rows"></ul>'
+    +'<button type="button" class="btn btn-ghost btn-sm" id="edit-add" style="margin-top:.5rem;border-style:dashed">'+icon("plus")+"行を追加</button>"
+    +'<div id="edit-expense-slot"></div>'
+    +'<div style="margin-top:1rem"><label class="label" for="edit-extra">売却益・その他収入（神）</label>'
+    +'<input id="edit-extra" class="input num" inputmode="decimal" placeholder="0" style="text-align:center" value="'+esc(editModel.extraIncome)+'"></div>'
+    +'<div class="num row-flex" id="edit-preview" style="margin-top:1rem;font-size:.85rem;color:var(--dim)"></div>'
+    +'<p class="msg-err hidden" id="edit-error" role="alert" style="margin:.5rem 0 0"></p>'
+    +'<div class="row-flex" style="margin-top:.75rem"><button type="button" class="btn btn-accent" id="edit-save" style="flex:1">'+icon("check")+"訂正を保存</button>"
+    +'<button type="button" class="btn btn-ghost" id="edit-cancel">やめる</button></div></div>';
+}
+function editCalc(){
+  const m=editModel,s=m.orig;
+  const durationSec=Math.round(num(m.minutes)*60);
+  const stashDiv=m.rows.reduce((sum,r)=>sum+(num(r.end)-num(r.start))*num(r.price),0);
+  const runsNum=Math.max(0,Math.floor(num(m.runs)));
+  const rowPrice=name=>{const r=m.rows.find(x=>normalizeName(x.name)===normalizeName(name));return r&&r.price.trim()!==""?num(r.price):null};
+  const prices=MAP_COST_ITEMS.map(it=>rowPrice(it.name));
+  let perMapDiv=s.mapCostPerRunDiv;
+  if(prices.every(p=>p!==null))perMapDiv=MAP_COST_ITEMS.reduce((sum,it,i)=>sum+it.perMap*prices[i],0);
+  const chaosPriceDiv=rowPrice(CHAOS_NAME)??s.tabletChaosPriceDiv;
+  const mapDiv=m.mapCostAuto?runsNum*perMapDiv:0;
+  const tabletDiv=num(m.tabletChaos)*chaosPriceDiv;
+  const netDiv=stashDiv+num(m.extraIncome)-num(m.expenses)-mapDiv+tabletDiv;
+  return{durationSec,stashDiv,runsNum,perMapDiv,chaosPriceDiv,mapDiv,tabletDiv,netDiv,
+    rate:durationSec>0?netDiv/(durationSec/3600):0,
+    missing:(m.mapCostAuto&&runsNum>0&&perMapDiv<=0)||(num(m.tabletChaos)!==0&&chaosPriceDiv<=0)};
+}
+function renderEditRows(){
+  const m=editModel;
+  $("edit-rows").innerHTML=m.rows.map((r,i)=>{
+    const v=(num(r.end)-num(r.start))*num(r.price);
+    return '<li class="item-row"><div class="item-name">'+iconHtml(r.name,null,32)
+      +'<input class="input" data-ef="name" data-i="'+i+'" value="'+esc(r.name)+'" aria-label="訂正'+(i+1)+'行目のアイテム名"></div>'
+      +'<div class="item-value num" data-eval="'+i+'" style="color:'+(v>0?"var(--gain)":v<0?"var(--loss)":"var(--dim)")+'">'+fmtDiv(v)+' 神</div>'
+      +'<label class="f-start"><span class="mini-label">開始</span><input class="input num" data-ef="start" data-i="'+i+'" inputmode="decimal" placeholder="0" style="text-align:center" value="'+esc(r.start)+'" aria-label="'+esc(r.name)+'の開始個数（訂正）"></label>'
+      +'<label class="f-end"><span class="mini-label">終了</span><input class="input num" data-ef="end" data-i="'+i+'" inputmode="decimal" placeholder="0" style="text-align:center" value="'+esc(r.end)+'" aria-label="'+esc(r.name)+'の終了個数（訂正）"></label>'
+      +'<label class="f-price"><span class="mini-label">単価（神）</span><input class="input num" data-ef="price" data-i="'+i+'" inputmode="decimal" placeholder="—" style="text-align:center" value="'+esc(r.price)+'" aria-label="'+esc(r.name)+'の単価（神換算・訂正）"></label>'
+      +'<span class="del-cell"><button type="button" class="del-btn" data-edel="'+i+'" aria-label="'+esc(r.name||(i+1)+"行目")+'の行を削除">'+icon("trash")+"</button></span></li>";
+  }).join("")||'<li class="small" style="padding:.5rem 0">アイテム行がありません。「行を追加」で足せます。</li>';
+}
+let syncEditExpense=null;
+function updateEditPreview(){
+  const c=editCalc();
+  $("edit-preview").innerHTML="<span>純利益 <strong style=\"color:"+(c.netDiv>=0?"var(--gain)":"var(--loss)")+"\">"+fmtDiv(c.netDiv)+" 神</strong></span>"
+    +"<span>時給 <strong style=\"color:"+(c.rate>=0?"var(--gain)":"var(--loss)")+"\">"+(c.durationSec>0?fmtDiv(c.rate,false)+" 神/時":"—")+"</strong></span>";
+  editModel.rows.forEach((r,i)=>{
+    const el=document.querySelector('[data-eval="'+i+'"]');
+    if(el){const v=(num(r.end)-num(r.start))*num(r.price);el.textContent=fmtDiv(v)+" 神";el.style.color=v>0?"var(--gain)":v<0?"var(--loss)":"var(--dim)"}
+  });
+  if(syncEditExpense)syncEditExpense();
+}
+function bindEditForm(){
+  const m=editModel;if(!m||!$("edit-form"))return;
+  renderEditRows();
+  $("edit-expense-slot").innerHTML=expenseHtml("edit",true); /* 訂正フォームでは既存記録のその他経費を残す */
+  syncEditExpense=bindExpense($("edit-expense"),{
+    runs:()=>Math.max(0,Math.floor(num(m.runs))),
+    get mapCostAuto(){return m.mapCostAuto},set mapCostAuto(v){m.mapCostAuto=v},
+    get tabletChaos(){return m.tabletChaos},set tabletChaos(v){m.tabletChaos=v},
+    get expenses(){return m.expenses},set expenses(v){m.expenses=v},
+    perMapDiv:()=>editCalc().perMapDiv,chaosPriceDiv:()=>editCalc().chaosPriceDiv,
+    missing:()=>editCalc().missing,onChange:()=>updateEditPreview()
+  });
+  const bind=(id,key)=>{$(id).addEventListener("input",e=>{m[key]=e.target.value;updateEditPreview()})};
+  $("edit-type").addEventListener("change",e=>{m.farmType=e.target.value});
+  bind("edit-detail","farmDetail");bind("edit-minutes","minutes");bind("edit-runs","runs");
+  bind("edit-date","date");bind("edit-note","note");bind("edit-extra","extraIncome");
+  $("edit-rows").addEventListener("input",e=>{
+    const el=e.target.closest("[data-ef]");if(!el)return;
+    m.rows[+el.dataset.i][el.dataset.ef]=el.value;updateEditPreview();
+  });
+  $("edit-rows").addEventListener("click",e=>{
+    const b=e.target.closest("[data-edel]");if(!b)return;
+    m.rows.splice(+b.dataset.edel,1);renderEditRows();updateEditPreview();
+  });
+  $("edit-add").addEventListener("click",()=>{m.rows.push({name:"",start:"",end:"",price:""});renderEditRows();updateEditPreview()});
+  $("edit-cancel").addEventListener("click",()=>{editingId=null;editModel=null;renderRecords()});
+  $("edit-save").addEventListener("click",()=>{
+    const c=editCalc(),err=$("edit-error");
+    if(!m.farmType.trim()){err.textContent="ファームの種類を入力してください。";err.classList.remove("hidden");return}
+    if(c.durationSec<1){err.textContent="計測時間を分で入力してください（0より大きい値）。";err.classList.remove("hidden");return}
+    const s=state.sessions.find(x=>x.id===m.id);if(!s)return;
+    const orig=new Date(s.createdAt),parts=m.date.split("-").map(Number);
+    const moved=new Date(parts[0]||orig.getFullYear(),(parts[1]||orig.getMonth()+1)-1,parts[2]||orig.getDate(),orig.getHours(),orig.getMinutes(),orig.getSeconds());
+    Object.assign(s,{
+      createdAt:isNaN(moved.getTime())?s.createdAt:moved.toISOString(),
+      farmType:m.farmType.trim(),farmDetail:m.farmDetail.trim(),
+      durationSec:c.durationSec,runs:c.runsNum,netDiv:c.netDiv,
+      expensesDiv:num(m.expenses)+c.mapDiv-c.tabletDiv,
+      mapCostAuto:m.mapCostAuto,mapCostPerRunDiv:c.perMapDiv,
+      tabletChaos:num(m.tabletChaos),tabletChaosPriceDiv:c.chaosPriceDiv,
+      extraIncomeDiv:num(m.extraIncome),note:m.note.trim(),
+      breakdown:m.rows.filter(r=>r.name.trim()!=="").map(r=>({name:r.name.trim(),start:num(r.start),end:num(r.end),price:num(r.price),valueDiv:(num(r.end)-num(r.start))*num(r.price)}))
+    });
+    state.sessions.sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
+    editingId=null;editModel=null;saveNow();renderRecords();
+  });
+  updateEditPreview();
+}
+
+/* ---- export / import / clear ---- */
+$("export-btn").addEventListener("click",()=>{
+  const blob=new Blob([JSON.stringify({app:"poe2-hourly-public",version:1,exportedAt:new Date().toISOString(),sessions:state.sessions,todos:state.todos,draft:state.draft},null,2)],{type:"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="poe2-hourly-records.json";
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  $("data-msg").textContent="記録をJSONで書き出しました。";
+});
+$("import-btn").addEventListener("click",()=>$("import-file").click());
+$("import-file").addEventListener("change",async e=>{
+  const file=e.target.files[0];e.target.value="";
+  if(!file)return;
+  try{
+    const p=JSON.parse(await file.text());
+    const sessions=Array.isArray(p)?p:p.sessions;
+    if(!Array.isArray(sessions))throw new Error("bad");
+    const valid=sessions.filter(s=>s&&s.createdAt&&typeof s.netDiv==="number"&&typeof s.durationSec==="number");
+    const ids=new Set(state.sessions.map(s=>s.id));
+    let added=0;
+    for(const s of valid){if(!ids.has(s.id)){state.sessions.push(s);added++}}
+    state.sessions.sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
+    if(Array.isArray(p.todos)){
+      const texts=new Set(state.todos.map(t=>t.text));
+      for(const t of p.todos)if(t&&typeof t.text==="string"&&!texts.has(t.text))state.todos.push({id:t.id||Date.now()+"-"+Math.random().toString(36).slice(2,8),text:t.text,done:!!t.done});
+    }
+    saveNow();renderRecords();renderTodos();syncDraftFields();
+    $("data-msg").textContent=added+"件の記録を読み込みました（重複は除きました）。";
+  }catch(err){$("data-msg").textContent="読み込めませんでした。このツールで書き出したJSONを選んでください。"}
+});
+let clearArmed=false;
+$("clear-btn").addEventListener("click",()=>{
+  if(!clearArmed){clearArmed=true;$("clear-btn").textContent="本当に全データを消す（もう一度押す）";
+    setTimeout(()=>{clearArmed=false;$("clear-btn").textContent="全データを消す"},5000);return}
+  clearArmed=false;$("clear-btn").textContent="全データを消す";
+  state={draft:freshDraft(),sessions:[],todos:[],itemsOpen:false,marketCache:state.marketCache,theme:state.theme};
+  applyMarketPrices();expandedId=null;editingId=null;
+  syncDraftFields();setItemsOpen(false,false);refresh(false);renderRecords();renderTodos();saveNow();
+  $("data-msg").textContent="全データを消しました。";
+});
+
+
+/* ---- goals (次にやること), stored in this browser like the records ---- */
+function renderTodos(){
+  const list=$("todo-list");
+  if(state.todos.length===0){
+    list.innerHTML='<li class="small" style="padding:.5rem 0;font-size:.85rem">項目はありません。</li>';
+    return;
+  }
+  list.innerHTML=state.todos.map(t=>'<li><label><input type="checkbox" data-todo-toggle="'+esc(t.id)+'"'+(t.done?" checked":"")+' aria-label="'+esc(t.text)+'を完了にする">'
+    +'<span'+(t.done?' class="todo-done"':"")+">"+esc(t.text)+"</span></label>"
+    +'<button type="button" class="del-btn" data-todo-del="'+esc(t.id)+'" aria-label="'+esc(t.text)+'を削除">'+icon("trash")+"</button></li>").join("");
+}
+$("todo-list").addEventListener("change",e=>{
+  const el=e.target.closest("[data-todo-toggle]");if(!el)return;
+  const t=state.todos.find(x=>x.id===el.dataset.todoToggle);
+  if(t){t.done=el.checked;renderTodos();saveNow()}
+});
+$("todo-list").addEventListener("click",e=>{
+  const btn=e.target.closest("[data-todo-del]");if(!btn)return;
+  state.todos=state.todos.filter(x=>x.id!==btn.dataset.todoDel);
+  renderTodos();saveNow();
+});
+$("todo-form").addEventListener("submit",e=>{
+  e.preventDefault();
+  const input=$("todo-input"),err=$("todo-error"),text=input.value.trim();
+  if(!text){err.textContent="内容を入力してください";err.classList.remove("hidden");return}
+  err.classList.add("hidden");
+  state.todos.push({id:Date.now()+"-"+Math.random().toString(36).slice(2,8),text,done:false});
+  input.value="";
+  renderTodos();saveNow();
+});
+
+/* ---- expedition cheatsheet ---- */
+const TIER_COLORS={"S+":"#d4af37",S:"#d4af37",A:"#d97c1e",B:"#a68a2e",C:"#7d7d7d",D:"#555555"};
+function tierBadge(tier){
+  const gold=tier.indexOf("S")===0;
+  return '<span class="tier-badge'+(gold?" tier-s":"")+'" style="background:'+(TIER_COLORS[tier]||"#555")+'">'+esc(tier)+"</span>";
+}
+const RUNE_TIERS=[
+  {tier:"S",runes:[["Opulent","モンスターレアリティ増","rune-opulent.png"],["Power","他のルーンを強化","rune-power.png"]]},
+  {tier:"A",runes:[["Death","敵が合体して強化","rune-death.png"],["Bond","レアがMODを引き継ぐ","rune-bond.png"],["Oath","召喚する敵が出現","rune-oath.png"],["Soul","魂の合一","rune-soul.png"]]},
+  {tier:"B",runes:[["Time","高レアで復活","rune-time.png"],["Rebirth","敵が蘇る","rune-rebirth.png"]]}
+];
+const RUMOR_TIERS=[
+  {tier:"S+",rumors:["星が落ちた…","狂った酋長…"]},
+  {tier:"A",rumors:["氷のように冷たい…","果てしない崖…","サルファイトだ！","飲み物がない…","反射する水面…","光るものすべて…"]},
+  {tier:"B",rumors:["未知の遺跡…","何か魚臭い…","とりあえず乾いてはいる…"]},
+  {tier:"C",rumors:["ほぼ楽園…","良い奴だ…","野生が自由に彷徨う…"]},
+  {tier:"D",rumors:["暖かいが危険だ…"],note:"スキップ推奨"}
+];
+$("view-cheat").innerHTML='<section class="card"><h2 style="font-size:1.4rem">エクスペディション早見表</h2>'
+  +'<p class="sub">拾うルーンシェイプ＋海の噂ティア</p>'
+  +'<h3 style="margin:1.5rem 0 0">① 金枠で引き継ぐルーン（この形を探す）</h3>'
+  +RUNE_TIERS.map(row=>'<div class="cheat-row">'+tierBadge(row.tier)+'<ul class="rune-list">'
+    +row.runes.map(r=>'<li><span class="rune-icon"><img src="assets/'+r[2]+'" alt="'+esc(r[0])+'のルーンシェイプ"></span>'
+      +'<span style="min-width:0"><strong style="font-size:1.05rem">'+esc(r[0])+'</strong><span class="small" style="display:block">'+esc(r[1])+"</span></span></li>").join("")
+    +"</ul></div>").join("")
+  +'<p class="small" style="font-size:.85rem;margin:.5rem 0 0">※ 赤い旗も最優先。同じ引き継ぎルーンの重複は避ける。それ以外は無理に拾わない。</p>'
+  +'<h3 style="margin:1.75rem 0 0">② 海でたどる噂</h3>'
+  +RUMOR_TIERS.map(row=>'<div class="cheat-row" style="align-items:center">'+tierBadge(row.tier)
+    +'<p style="margin:0;font-weight:700;line-height:1.7">'+esc(row.rumors.join(" ／ "))
+    +(row.note?'<span class="small" style="font-weight:400;margin-left:.5rem">（'+esc(row.note)+"）</span>":"")+"</p></div>").join("")
+  +'<div class="gold-box"><p style="margin:0;font-weight:800;font-size:1.05rem">海域選びの目安：S+が1つ、またはAが2つ以上</p>'
+  +'<p class="small" style="margin:.15rem 0 0">足りなければ噂を変えるか別海域へ。数よりティア。</p></div>'
+  +'<h3 style="margin:1.75rem 0 0">③ 叙事詩の優先順</h3>'
+  +'<div class="cheat-row" style="display:block"><p style="margin:0;font-weight:800;font-size:1.05rem;line-height:1.7">オルロス ＞ メドヴェド ＞ ヴォラーナ'
+  +'<span class="small" style="font-weight:400;margin-left:.5rem">ウートレドは売り寄り</span></p>'
+  +'<p class="small" style="margin:.25rem 0 0">付け外しで表示される噂が入れ替わる。噂確認にも使える。</p></div>'
+  +"</section>";
+
+/* ---- tabs ---- */
+function setTab(tab){
+  $("tab-home").setAttribute("aria-pressed",String(tab==="home"));
+  $("tab-cheat").setAttribute("aria-pressed",String(tab==="cheat"));
+  $("view-home").classList.toggle("hidden",tab!=="home");
+  $("view-cheat").classList.toggle("hidden",tab!=="cheat");
+}
+$("tab-home").addEventListener("click",()=>setTab("home"));
+$("tab-cheat").addEventListener("click",()=>setTab("cheat"));
+
+/* ---- theme toggle (persisted in this browser) ---- */
+function effectiveTheme(){
+  if(state.theme==="light"||state.theme==="dark")return state.theme;
+  return window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";
+}
+function applyTheme(){
+  const t=effectiveTheme();
+  document.documentElement.setAttribute("data-theme",t);
+  const btn=$("theme-btn");
+  btn.innerHTML=t==="dark"?icon("sun")+"ライト":icon("moon")+"ダーク";
+  btn.setAttribute("aria-label",t==="dark"?"ライトモードに切り替える":"ダークモードに切り替える");
+  btn.setAttribute("aria-pressed",String(t==="dark"));
+}
+$("theme-btn").addEventListener("click",()=>{
+  state.theme=effectiveTheme()==="dark"?"light":"dark";
+  applyTheme();saveNow();
+});
+if(window.matchMedia){
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",()=>{if(!state.theme)applyTheme()});
+}
+
+
+/* ---- stash screenshot reading (in-browser OCR + review) ---- */
+const CURRENCY_SLOTS=[ /* [col,row,name] reading grid of the currency tab */
+  [0,0,"変成のオーブ"],[1,0,"変成のオーブ (上級)"],[2,0,"変成のオーブ (完全)"],
+  [3,0,"錬金術のオーブ"],[4,0,"ヴァールオーブ"],[5,0,"消去のオーブ"],
+  [6,0,"宝飾職人のオーブ (見習い)"],[7,0,"宝飾職人のオーブ (上級)"],[8,0,"宝飾職人のオーブ (完全)"],
+  [0,1,"増強のオーブ"],[1,1,"増強のオーブ (上級)"],[2,1,"増強のオーブ (完全)"],
+  [3,1,"可能性のオーブ"],[4,1,"フラクチャーオーブ"],[5,1,"神のオーブ"],[8,1,"熟練工のオーブ"],
+  [0,2,"王者のオーブ"],[1,2,"王者のオーブ (上級)"],[2,2,"王者のオーブ (完全)"],
+  [0,3,"高貴なオーブ"],[1,3,"高貴なオーブ (上級)"],[2,3,"高貴なオーブ (完全)"],
+  [6,3,"秘術師の彫刻針"],[7,3,"鎧鍛冶の端材"],[8,3,"鍛冶屋の砥石"],
+  [0,4,"カオスオーブ"],[1,4,"カオスオーブ (上級)"],[2,4,"カオスオーブ (完全)"],
+  [7,4,"ガラス吹きの飾り玉"],[8,4,"宝石細工師のプリズム"],
+  [3,6,"変成のシャード"],[4,6,"王者のシャード"],[5,6,"可能性のシャード"],[6,6,"熟練工のシャード"]
+];
+const ABYSS_SLOT_ORDER=["保存された頭蓋骨","噛み切られた顎骨","保存された顎骨","古代の顎骨",
+  "噛み切られた鎖骨","保存された鎖骨","古代の鎖骨","変質した鎖骨",
+  "噛み切られた肋骨","保存された肋骨","古代の肋骨","保存された背骨",
+  "アビスの反響のお告げ","支配者のお告げ","君主のお告げ","ブラックブラッドのお告げ",
+  "腐食のお告げ","光のお告げ","左手のネクロマンシーのお告げ","右手のネクロマンシーのお告げ"];
+let scanTarget="start",scanItems=null,scanFiles=0;
+const scanPreviews={start:[],end:[]};
+function renderScanCounts(){
+  renderFinishGate();
+  for(const t of["start","end"]){
+    const n=(t==="start"?d().startScanCount:d().endScanCount)||0;
+    const el=$("scan-"+t+"-count");
+    el.textContent=n>0?n+"枚読み込み済み":"未読み込み";
+    el.style.color=n>0?"var(--gain)":"var(--dim)";
+    const hint=$("scan-"+t+"-hint");
+    hint.innerHTML=scanPreviews[t].length
+      ?scanPreviews[t].map((u,i)=>'<img src="'+u+'" alt="'+(t==="start"?"開始":"終了")+'スクショのプレビュー'+(i+1)+'">').join("")+'<span style="display:block">もう一度クリックで追加読み込み</span>'
+      :"クリックしてスクショを選ぶ";
+  }
+}
+let tesseractPromise=null;
+function loadTesseract(){
+  if(window.Tesseract)return Promise.resolve(window.Tesseract);
+  if(!tesseractPromise){
+    tesseractPromise=new Promise((resolve,reject)=>{
+      const s=document.createElement("script");
+      s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+      s.onload=()=>window.Tesseract?resolve(window.Tesseract):reject(new Error("load"));
+      s.onerror=()=>reject(new Error("load"));
+      document.head.appendChild(s);
+    });
+  }
+  return tesseractPromise;
+}
+function clusterAxis(values){
+  const sorted=[...values].sort((a,b)=>a-b),clusters=[];
+  for(const v of sorted){
+    const last=clusters[clusters.length-1];
+    if(last&&v-last.mean<18){last.values.push(v);last.mean=last.values.reduce((s,x)=>s+x,0)/last.values.length}
+    else clusters.push({mean:v,values:[v]});
+  }
+  return clusters.map(c=>c.mean);
+}
+function guessNames(words,tabKind){
+  /* words: [{count,x,y}] sorted reading order. Returns guessed names. */
+  if(tabKind==="abyss")return words.map((w,i)=>ABYSS_SLOT_ORDER[i]||"");
+  if(tabKind!=="currency"||words.length===0)return words.map(()=>"");
+  const xs=clusterAxis(words.map(w=>w.x)),ys=clusterAxis(words.map(w=>w.y));
+  const pitch=arr=>{
+    let min=Infinity;
+    for(let i=1;i<arr.length;i++){const diff=arr[i]-arr[i-1];if(diff>10&&diff<min)min=diff}
+    return Number.isFinite(min)?min:60;
+  };
+  const px=pitch(xs),py=pitch(ys),x0=Math.min(...words.map(w=>w.x)),y0=Math.min(...words.map(w=>w.y));
+  const byPos=new Map(CURRENCY_SLOTS.map(s=>[s[0]+","+s[1],s[2]]));
+  const used=new Set();
+  return words.map(w=>{
+    const col=Math.round((w.x-x0)/px),row=Math.round((w.y-y0)/py);
+    const name=byPos.get(col+","+row)||"";
+    if(name&&used.has(name))return "";
+    if(name)used.add(name);
+    return name;
+  });
+}
+async function ocrImage(file,tabKind){
+  const T=await loadTesseract();
+  const bitmap=await createImageBitmap(file);
+  const scale=bitmap.width<1600?1600/bitmap.width:1;
+  const canvas=document.createElement("canvas");
+  canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);
+  const ctx=canvas.getContext("2d");
+  ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+  bitmap.close();
+  const worker=await T.createWorker("eng");
+  try{
+    await worker.setParameters({tessedit_char_whitelist:"0123456789",tessedit_pageseg_mode:"11"});
+    const {data}=await worker.recognize(canvas);
+    const words=(data.words||[])
+      .map(w=>({text:String(w.text||"").replace(/[^0-9]/g,""),conf:w.confidence,bbox:w.bbox}))
+      .filter(w=>w.text!==""&&w.conf>=25&&w.bbox)
+      .map(w=>({count:parseInt(w.text,10),x:w.bbox.x0/scale,y:w.bbox.y0/scale,h:(w.bbox.y1-w.bbox.y0)/scale}))
+      .filter(w=>w.count>=1&&w.count<=100000&&w.h>=6&&w.h<=60);
+    /* reading order: row bands then x */
+    words.sort((a,b)=>(Math.round(a.y/24)-Math.round(b.y/24))||(a.x-b.x));
+    const names=guessNames(words,tabKind);
+    return words.map((w,i)=>({name:names[i]||"",count:String(w.count),include:!!names[i]}));
+  }finally{await worker.terminate()}
+}
+function renderScanReview(){
+  const box=$("scan-review");
+  if(!scanItems){box.classList.add("hidden");box.innerHTML="";return}
+  const label=scanTarget==="start"?"開始":"終了";
+  const datalist=[...new Set([...DEFAULT_CURRENCIES,...marketItems().map(i=>i.nameJa).filter(Boolean)])];
+  box.classList.remove("hidden");
+  box.innerHTML='<strong style="font-size:.9rem">読み取り結果の確認（'+label+'個数）— '+scanItems.length+'件</strong>'
+    +'<p class="small" style="margin:.25rem 0 0">数字はスクショから読み取った個数です。アイテム名の自動対応付けは目安なので、違うものは直してください。名前が空のものは反映されません。個数1で数字が出ていないスロットは「行を足す」で追加できます。</p>'
+    +'<datalist id="scan-names">'+datalist.map(n=>'<option value="'+esc(n)+'">').join("")+"</datalist>"
+    +'<ul class="scan-list">'+scanItems.map((it,i)=>{
+      const mi=it.name?marketFor(it.name):null;
+      return '<li><input type="checkbox" data-scan-inc="'+i+'" '+(it.include?"checked":"")+' aria-label="'+esc(it.name||"読み取り"+(i+1)+"件目")+'を反映する">'
+        +iconHtml(it.name,mi?mi.id:null,32)
+        +'<span style="min-width:0;flex:1"><input class="input" data-scan-name="'+i+'" list="scan-names" value="'+esc(it.name)+'" placeholder="アイテム名" aria-label="読み取り'+(i+1)+'件目のアイテム名">'
+        +'<span class="small" style="display:block;margin-top:2px">'+(mi?"自動単価 "+formatPrice(mi.priceDiv)+" 神":"相場に無いため単価は手入力")+"</span></span>"
+        +'<input class="input num" data-scan-count="'+i+'" inputmode="numeric" value="'+esc(it.count)+'" style="width:4.5rem;text-align:center;flex-shrink:0" aria-label="'+esc(it.name||"読み取り"+(i+1)+"件目")+'の読み取り個数">'
+        +'<button type="button" class="del-btn" data-scan-del="'+i+'" aria-label="読み取り'+(i+1)+'件目を消す">'+icon("trash")+"</button></li>";
+    }).join("")+"</ul>"
+    +'<div class="row-flex" style="margin-top:.75rem">'
+    +'<button type="button" class="btn btn-accent" id="scan-apply" style="flex:1">'+icon("check")+label+"個数に反映</button>"
+    +'<button type="button" class="btn btn-ghost btn-sm" id="scan-add" style="min-height:2.75rem">'+icon("plus")+"行を足す</button>"
+    +'<button type="button" class="btn btn-ghost" id="scan-cancel">やめる</button></div>';
+  box.querySelectorAll("[data-scan-inc]").forEach(el=>el.addEventListener("change",()=>{scanItems[+el.dataset.scanInc].include=el.checked}));
+  box.querySelectorAll("[data-scan-name]").forEach(el=>el.addEventListener("input",()=>{scanItems[+el.dataset.scanName].name=el.value;if(el.value.trim())scanItems[+el.dataset.scanName].include=true}));
+  box.querySelectorAll("[data-scan-name]").forEach(el=>el.addEventListener("change",renderScanReview));
+  box.querySelectorAll("[data-scan-count]").forEach(el=>el.addEventListener("input",()=>{scanItems[+el.dataset.scanCount].count=el.value}));
+  box.querySelectorAll("[data-scan-del]").forEach(el=>el.addEventListener("click",()=>{scanItems.splice(+el.dataset.scanDel,1);renderScanReview()}));
+  $("scan-add").addEventListener("click",()=>{scanItems.push({name:"",count:"1",include:true});renderScanReview()});
+  $("scan-cancel").addEventListener("click",()=>{scanItems=null;renderScanReview()});
+  $("scan-apply").addEventListener("click",applyScan);
+}
+function applyScan(){
+  const included=(scanItems||[]).filter(i=>i.include&&i.name.trim()!=="");
+  const sums=new Map();
+  for(const it of included){
+    const name=it.name.trim(),key=normalizeName(name);
+    const cur=sums.get(key)||{name,count:0};
+    cur.count+=num(it.count);sums.set(key,cur);
+  }
+  let applied=0;
+  for(const {name,count} of sums.values()){
+    let row=d().rows.find(r=>normalizeName(r.name)===normalizeName(name));
+    if(!row){
+      const mi=marketFor(name);
+      row={name:mi&&mi.nameJa?mi.nameJa:name,start:"",end:"",price:mi?formatPrice(mi.priceDiv):"",manualPrice:false};
+      d().rows.push(row);
+    }
+    row[scanTarget]=String(count);
+    applied++;
+  }
+  if(scanTarget==="start")d().startScanCount=(d().startScanCount||0)+scanFiles;
+  else d().endScanCount=(d().endScanCount||0)+scanFiles;
+  scanItems=null;renderScanReview();renderScanCounts();
+  const msg=$("scan-applied");
+  msg.textContent=(scanTarget==="start"?"開始":"終了")+"個数に"+applied+"件反映しました。アイテム一覧で確認できます。";
+  msg.classList.remove("hidden");
+  if(!state.itemsOpen)setItemsOpen(true,true);else refresh(false);
+  saveNow();
+}
+async function onScanFiles(files){
+  const list=[...files].filter(f=>f.type.startsWith("image/"));
+  if(list.length===0)return;
+  scanFiles=list.length;
+  for(const f of list)scanPreviews[scanTarget].push(URL.createObjectURL(f));
+  renderScanCounts();
+  const prog=$("scan-progress"),err=$("scan-error");
+  err.classList.add("hidden");$("scan-applied").classList.add("hidden");
+  prog.textContent="スクショを読み取り中…（初回はOCRの読み込みで少し時間がかかります）";
+  prog.classList.remove("hidden");
+  try{
+    const tabKind=$("scan-tab").value;
+    let items=[];
+    for(const f of list)items=items.concat(await ocrImage(f,tabKind));
+    if(items.length===0){
+      scanItems=[{name:"",count:"1",include:true}];
+      err.textContent="数字を読み取れませんでした。確認画面で手入力するか、スロット部分だけを切り抜いたスクショで試してください。";
+      err.classList.remove("hidden");
+    }else{
+      /* merge same-name guesses across images */
+      const merged=new Map(),rest=[];
+      for(const it of items){
+        if(!it.name){rest.push(it);continue}
+        const key=normalizeName(it.name),cur=merged.get(key);
+        if(cur)cur.count=String(num(cur.count)+num(it.count));
+        else merged.set(key,{...it});
+      }
+      scanItems=[...merged.values(),...rest];
+    }
+    renderScanReview();
+    $("scan-review").scrollIntoView({behavior:"smooth",block:"nearest"});
+  }catch(e){
+    scanItems=[{name:"",count:"1",include:true}];
+    renderScanReview();
+    err.textContent="OCRを読み込めませんでした（ネット接続を確認してください）。確認画面で個数を手入力することもできます。";
+    err.classList.remove("hidden");
+  }finally{prog.classList.add("hidden")}
+}
+for(const t of["start","end"]){
+  $("scan-"+t+"-btn").addEventListener("click",()=>{scanTarget=t;$("scan-file").click()});
+  const btn=$("scan-"+t+"-btn");
+  btn.addEventListener("dragover",e=>e.preventDefault());
+  btn.addEventListener("drop",e=>{e.preventDefault();scanTarget=t;onScanFiles(e.dataTransfer.files)});
+}
+$("scan-file").addEventListener("change",e=>{if(e.target.files)onScanFiles(e.target.files);e.target.value=""});
+
+/* ---- init ---- */
+applyTheme();
+renderMarket();
+syncDraftFields();
+setItemsOpen(!!state.itemsOpen,false);
+updateSummary();
+renderRecords();
+renderTodos();
+renderScanCounts();
+
+</script>
+</body>
+</html>
