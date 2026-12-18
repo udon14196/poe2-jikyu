@@ -291,7 +291,7 @@ footer{margin-top:2rem}
           <button type="button" id="scan-mode-screenshot" aria-pressed="true">スクショモード</button>
           <button type="button" id="scan-mode-photo" aria-pressed="false">写真モード</button>
         </div>
-        <p class="small" id="scan-mode-note" style="margin:.35rem 0 0">スクリーンショット用。そのまま読み取ります。</p>
+        <p class="small" id="scan-mode-note" style="margin:.35rem 0 0">スクリーンショット用。全画面でもスタッシュだけの切り抜きでも、枠を検出して読み取ります。</p>
         <input type="file" id="scan-file" accept="image/*" multiple class="hidden" aria-label="スタッシュのスクリーンショットを選ぶ" />
         <div class="scan-grid">
           <button type="button" class="scan-btn" id="scan-start-btn" aria-label="開始のスクショ・写真を選ぶ">
@@ -1448,32 +1448,115 @@ function clusterAxis(values){
   }
   return clusters.map(c=>c.mean);
 }
-function guessNames(words,tabKind){
-  /* words: [{count,x,y}] sorted reading order. Returns guessed names. */
+/* Stack-number positions as fractions of the normalized stash panel
+   (currency tab). The right-hand group sits higher than the left rows
+   and the shard row is centered, hence the per-slot overrides. */
+const PANEL_COL_X=[0.034,0.132,0.230,0.360,0.462,0.575,0.695,0.800,0.900];
+const PANEL_ROW_Y=[0.054,0.163,0.270,0.380,0.490,0.590,0.690];
+const PANEL_SLOT_POS={
+  "6,3":[0.695,0.301],"7,3":[0.800,0.301],"8,3":[0.900,0.301],
+  "7,4":[0.800,0.410],"8,4":[0.900,0.410],
+  "3,6":[0.310,0.690],"4,6":[0.412,0.690],"5,6":[0.518,0.690],"6,6":[0.620,0.690]
+};
+function guessNames(words,tabKind,panelNormalized){
+  /* words: [{count,x,y,fx,fy,conf}] sorted reading order.
+     Returns guessed names, one per word. */
   if(tabKind==="abyss")return words.map((w,i)=>ABYSS_SLOT_ORDER[i]||"");
   if(tabKind!=="currency"||words.length===0)return words.map(()=>"");
-  const xs=clusterAxis(words.map(w=>w.x)),ys=clusterAxis(words.map(w=>w.y));
-  const pitch=arr=>{
-    let min=Infinity;
-    for(let i=1;i<arr.length;i++){const diff=arr[i]-arr[i-1];if(diff>10&&diff<min)min=diff}
-    return Number.isFinite(min)?min:60;
-  };
-  const px=pitch(xs),py=pitch(ys),x0=Math.min(...words.map(w=>w.x)),y0=Math.min(...words.map(w=>w.y));
-  const byPos=new Map(CURRENCY_SLOTS.map(s=>[s[0]+","+s[1],s[2]]));
-  const used=new Set();
-  return words.map(w=>{
-    const col=Math.round((w.x-x0)/px),row=Math.round((w.y-y0)/py);
-    const name=byPos.get(col+","+row)||"";
-    if(name&&used.has(name))return "";
-    if(name)used.add(name);
-    return name;
+  let candidates;
+  if(panelNormalized){
+    /* Frame-relative positions: assign each number to the nearest
+       known slot, so a full-screen shot and a tight crop name the
+       same slots the same way. */
+    candidates=words.map(w=>{
+      let best="",bestScore=1;
+      for(const s of CURRENCY_SLOTS){
+        const pos=PANEL_SLOT_POS[s[0]+","+s[1]]||[PANEL_COL_X[s[0]],PANEL_ROW_Y[s[1]]];
+        const dx=(w.fx-pos[0])/0.052,dy=(w.fy-pos[1])/0.058;
+        const score=dx*dx+dy*dy;
+        if(score<=bestScore){bestScore=score;best=s[2]}
+      }
+      return best;
+    });
+  }else{
+    const xs=clusterAxis(words.map(w=>w.x)),ys=clusterAxis(words.map(w=>w.y));
+    const pitch=arr=>{
+      let min=Infinity;
+      for(let i=1;i<arr.length;i++){const diff=arr[i]-arr[i-1];if(diff>10&&diff<min)min=diff}
+      return Number.isFinite(min)?min:60;
+    };
+    const px=pitch(xs),py=pitch(ys),x0=Math.min(...words.map(w=>w.x)),y0=Math.min(...words.map(w=>w.y));
+    const byPos=new Map(CURRENCY_SLOTS.map(s=>[s[0]+","+s[1],s[2]]));
+    candidates=words.map(w=>{
+      const col=Math.round((w.x-x0)/px),row=Math.round((w.y-y0)/py);
+      return byPos.get(col+","+row)||"";
+    });
+  }
+  /* One name per slot: when two numbers land on the same slot (a real
+     count plus a roman-numeral misread), the surer read keeps it. */
+  const bestByName=new Map();
+  candidates.forEach((name,i)=>{
+    if(!name)return;
+    const cur=bestByName.get(name);
+    if(cur===undefined||(words[i].conf||0)>(words[cur].conf||0))bestByName.set(name,i);
   });
+  return candidates.map((name,i)=>name&&bestByName.get(name)===i?name:"");
 }
 /* ---- photo mode: perspective-correct a photo of a monitor/TV ----
    The stash panel is a large gray rectangle, so its four edges are
    located from the gray-region profile, the user can drag the corner
    marks to fit, and the panel is warped flat before the usual OCR. */
 const DEFAULT_PANEL_CORNERS=[{x:30,y:230},{x:970,y:230},{x:970,y:790},{x:30,y:790}];
+/* Sharpen + slight contrast for small crops: upscaling softens the tiny
+   white stack numbers, so a 3x3 sharpen kernel and a mild contrast lift
+   go on after the resize (ported from the test environment, where a
+   625x648 currency-tab crop read all 27 slots after this). Full-size
+   screenshots skip it so the verified read path stays unchanged. */
+function enhanceSmallCrop(ctx2d){
+  const width=ctx2d.canvas.width,height=ctx2d.canvas.height;
+  const img=ctx2d.getImageData(0,0,width,height);
+  const src=img.data,out=new Uint8ClampedArray(src);
+  const a=0.35,contrast=1.06;
+  for(let y=0;y<height;y++){
+    for(let x=0;x<width;x++){
+      const i=(y*width+x)*4;
+      const up=(Math.max(y-1,0)*width+x)*4;
+      const down=(Math.min(y+1,height-1)*width+x)*4;
+      const left=(y*width+Math.max(x-1,0))*4;
+      const right=(y*width+Math.min(x+1,width-1))*4;
+      for(let ch=0;ch<3;ch++){
+        const sharpened=src[i+ch]*(1+4*a)-a*(src[up+ch]+src[down+ch]+src[left+ch]+src[right+ch]);
+        out[i+ch]=(sharpened-128)*contrast+128;
+      }
+    }
+  }
+  img.data.set(out);
+  ctx2d.putImageData(img,0,0);
+}
+/* Whether auto-detected corners look like a real stash panel (ordered
+   TL/TR/BR/BL, sizable, roughly square like the in-game panel).
+   Screenshot mode normalizes by the detected frame only when this
+   passes; otherwise it reads the image as-is, so a bad detection can
+   never make a readable screenshot unreadable. A full-screen shot has
+   the panel on one side, a tight crop has it filling the frame; both
+   pass. Corners are normalized 0-1000. */
+function isSanePanelCorners(corners){
+  const tl=corners[0],tr=corners[1],br=corners[2],bl=corners[3];
+  if(!tl||!tr||!br||!bl)return false;
+  if(!(tl.x<tr.x&&bl.x<br.x&&tl.y<bl.y&&tr.y<br.y))return false;
+  const dist=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
+  const w=(dist(tl,tr)+dist(bl,br))/2,h=(dist(tl,bl)+dist(tr,br))/2;
+  if(w<250||h<250)return false;
+  const aspect=w/h;
+  if(aspect<0.55||aspect>1.8)return false;
+  let area2=0;
+  for(let i=0;i<4;i++){
+    const p=corners[i],q=corners[(i+1)%4];
+    area2+=p.x*q.y-q.x*p.y;
+  }
+  const areaFrac=Math.abs(area2)/2/1000000;
+  return areaFrac>=0.12&&areaFrac<=1.01;
+}
 async function loadBitmap(file){
   try{return await createImageBitmap(file,{imageOrientation:"from-image"})}
   catch(e){return await createImageBitmap(file)}
@@ -1531,8 +1614,11 @@ function fitEdgeLine(pts,pct,fallback){
   return line;
 }
 /* Locate the stash panel corners (normalized 0-1000, TL/TR/BR/BL),
-   or null when no panel-like gray rectangle is found. */
-async function detectPanelCorners(file){
+   or null when no panel-like gray rectangle is found. The gray mask
+   range differs by source: a photo of a monitor has a brighter panel
+   (55-185), while a raw screenshot's panel is much darker (18-110;
+   with the photo range a 625x648 tab crop finds no panel at all). */
+async function detectPanelCorners(file,lo,hi){
   const bitmap=await loadBitmap(file);
   try{
     const scale=480/Math.max(bitmap.width,bitmap.height);
@@ -1546,7 +1632,7 @@ async function detectPanelCorners(file){
     for(let i=0;i<w*h;i++){
       const r=data[i*4],g=data[i*4+1],b=data[i*4+2];
       const mx=Math.max(r,g,b),mn=Math.min(r,g,b);
-      gray[i]=(mx-mn<38&&mx>55&&mx<185)?1:0;
+      gray[i]=(mx-mn<38&&mx>lo&&mx<hi)?1:0;
     }
     const rowFrac=new Float32Array(h);
     for(let y=0;y<h;y++){let s=0;for(let x=0;x<w;x++)s+=gray[y*w+x];rowFrac[y]=s/w}
@@ -1629,6 +1715,13 @@ async function detectPanelCorners(file){
     }));
   }finally{bitmap.close()}
 }
+/* Panel detection for the chosen mode: photos keep the bright range
+   they were verified with; screenshots try the dark range first and
+   fall back to the bright one. */
+async function detectPanelCornersFor(file,screenshot){
+  if(!screenshot)return detectPanelCorners(file,55,185);
+  return (await detectPanelCorners(file,18,110))||detectPanelCorners(file,55,185);
+}
 /* Solve the 8x8 system for a homography mapping dst points to src points. */
 function solveHomography(dst,src){
   const a=[],b=[];
@@ -1671,7 +1764,10 @@ async function warpPanelPhoto(file,corners){
   const dist=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
   const edgeW=(dist(pts[0],pts[1])+dist(pts[3],pts[2]))/2;
   const edgeH=(dist(pts[0],pts[3])+dist(pts[1],pts[2]))/2;
-  const outScale=1500/Math.max(edgeW,edgeH,1);
+  /* Upscale the panel to ~1900px on its long edge so stack numbers
+     stay legible (verified on a monitor photo and on a small 625x648
+     crop, whose panel is only ~600px before the warp). */
+  const outScale=1900/Math.max(edgeW,edgeH,1);
   const outW=Math.max(400,Math.round(edgeW*outScale));
   const outH=Math.max(400,Math.round(edgeH*outScale));
   const hm=solveHomography(
@@ -1679,7 +1775,7 @@ async function warpPanelPhoto(file,corners){
   if(!hm)throw new Error("四隅の位置では補正できませんでした");
   const outCanvas=document.createElement("canvas");
   outCanvas.width=outW;outCanvas.height=outH;
-  const outCtx=outCanvas.getContext("2d");
+  const outCtx=outCanvas.getContext("2d",{willReadFrequently:true});
   if(!outCtx)throw new Error("画像を変換できませんでした");
   const outData=outCtx.createImageData(outW,outH);
   const sp=srcData.data,op=outData.data;
@@ -1702,6 +1798,9 @@ async function warpPanelPhoto(file,corners){
     }
   }
   outCtx.putImageData(outData,0,0);
+  /* Warping (especially upscaling a small crop's panel) softens the
+     stack numbers; sharpen like the small-crop screenshot path. */
+  enhanceSmallCrop(outCtx);
   return{canvas:outCanvas,previewUrl:outCanvas.toDataURL("image/jpeg",0.92)};
 }
 /* Corner adjustment UI: resolves with the corners, or null on cancel. */
@@ -1766,7 +1865,7 @@ function renderScanMode(){
   $("scan-mode-photo").setAttribute("aria-pressed",scanMode==="photo"?"true":"false");
   $("scan-mode-note").textContent=scanMode==="photo"
     ?"モニター・テレビを撮影した写真用。スタッシュ枠の四隅を合わせて傾き・遠近を補正してから読み取ります。"
-    :"スクリーンショット用。そのまま読み取ります。";
+    :"スクリーンショット用。全画面でもスタッシュだけの切り抜きでも、枠を検出して読み取ります。";
 }
 function setScanMode(mode){
   scanMode=mode;
@@ -1781,31 +1880,98 @@ function setScanBusy(busy){
 }
 $("scan-mode-screenshot").addEventListener("click",()=>setScanMode("screenshot"));
 $("scan-mode-photo").addEventListener("click",()=>setScanMode("photo"));
-async function ocrCanvas(source,tabKind){
+/* Binarized copy keeping only near-white pixels (the stack numbers):
+   black text on white. On a small crop this reads far more numbers
+   than the color image, where bright icon art swamps the digits. */
+function thresholdCanvas(source,level){
+  const canvas=document.createElement("canvas");
+  canvas.width=source.width;canvas.height=source.height;
+  const ctx=canvas.getContext("2d",{willReadFrequently:true});
+  ctx.drawImage(source,0,0);
+  const img=ctx.getImageData(0,0,canvas.width,canvas.height);
+  const d=img.data;
+  for(let i=0;i<d.length;i+=4){
+    const lum=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];
+    const v=lum>level?0:255;
+    d[i]=v;d[i+1]=v;d[i+2]=v;d[i+3]=255;
+  }
+  ctx.putImageData(img,0,0);
+  return canvas;
+}
+async function ocrCanvas(source,tabKind,panelNormalized){
   const T=await loadTesseract();
-  const scale=source.width<1600?1600/source.width:1;
+  /* Small crops (a tab-only screenshot can be ~600px) are upscaled to
+     ~2048px and sharpened so the numbers stay legible; full-size
+     images keep the previous scaling. */
+  const longEdge=Math.max(source.width,source.height);
+  const smallCrop=longEdge<1600;
+  const scale=smallCrop?2048/longEdge:(source.width<1600?1600/source.width:1);
   const canvas=document.createElement("canvas");
   canvas.width=Math.round(source.width*scale);canvas.height=Math.round(source.height*scale);
-  const ctx=canvas.getContext("2d");
+  const ctx=canvas.getContext("2d",{willReadFrequently:smallCrop});
+  ctx.imageSmoothingEnabled=true;
+  ctx.imageSmoothingQuality="high";
   ctx.drawImage(source,0,0,canvas.width,canvas.height);
+  /* Keep an unsharpened copy for the binarized retry below. */
+  let plainCanvas=canvas;
+  if(smallCrop){
+    plainCanvas=document.createElement("canvas");
+    plainCanvas.width=canvas.width;plainCanvas.height=canvas.height;
+    plainCanvas.getContext("2d").drawImage(canvas,0,0);
+    enhanceSmallCrop(ctx);
+  }
+  const parseWords=(data,confMin,hMin,hMax)=>(data.words||[])
+    .map(w=>({text:String(w.text||"").replace(/[^0-9]/g,""),conf:w.confidence,bbox:w.bbox}))
+    .filter(w=>w.text!==""&&w.conf>=confMin&&w.bbox)
+    .map(w=>({count:parseInt(w.text,10),conf:w.conf,
+      x:w.bbox.x0/scale,y:w.bbox.y0/scale,h:(w.bbox.y1-w.bbox.y0)/scale,
+      fx:w.bbox.x0/canvas.width,fy:w.bbox.y0/canvas.height}))
+    .filter(w=>w.count>=1&&w.count<=100000&&w.h>=hMin&&w.h<=hMax);
+  const finish=words=>{
+    /* reading order: row bands then x */
+    words.sort((a,b)=>(Math.round(a.y/24)-Math.round(b.y/24))||(a.x-b.x));
+    let names=guessNames(words,tabKind,panelNormalized);
+    if(panelNormalized&&tabKind==="currency"){
+      /* If the detected frame was off, frame-relative naming can
+         miss while plain relative positions still work; keep
+         whichever names more slots. */
+      const relative=guessNames(words,tabKind,false);
+      if(relative.filter(Boolean).length>names.filter(Boolean).length)names=relative;
+    }
+    return words.map((w,i)=>({name:names[i]||"",count:String(w.count),include:!!names[i]}));
+  };
+  const namedCount=items=>items.filter(i=>i.name).length;
   const worker=await T.createWorker("eng");
   try{
     await worker.setParameters({tessedit_char_whitelist:"0123456789",tessedit_pageseg_mode:"11"});
     const {data}=await worker.recognize(canvas);
-    const words=(data.words||[])
-      .map(w=>({text:String(w.text||"").replace(/[^0-9]/g,""),conf:w.confidence,bbox:w.bbox}))
-      .filter(w=>w.text!==""&&w.conf>=25&&w.bbox)
-      .map(w=>({count:parseInt(w.text,10),x:w.bbox.x0/scale,y:w.bbox.y0/scale,h:(w.bbox.y1-w.bbox.y0)/scale}))
-      .filter(w=>w.count>=1&&w.count<=100000&&w.h>=6&&w.h<=60);
-    /* reading order: row bands then x */
-    words.sort((a,b)=>(Math.round(a.y/24)-Math.round(b.y/24))||(a.x-b.x));
-    const names=guessNames(words,tabKind);
-    return words.map((w,i)=>({name:names[i]||"",count:String(w.count),include:!!names[i]}));
+    let words=parseWords(data,25,6,60);
+    let items=finish(words);
+    /* A fixed-layout tab coming back with almost no named slots is
+       suspicious (a small crop read 2 items in color): retry on
+       binarized copies at a few levels, merge by position keeping
+       the surer read, and keep the fuller result. */
+    if((panelNormalized||smallCrop)&&namedCount(items)<6){
+      const merged=[...words];
+      for(const level of[190,200,210]){
+        const retry=await worker.recognize(thresholdCanvas(plainCanvas,level));
+        for(const w of parseWords(retry.data,10,source.height*0.006,source.height*0.04)){
+          const at=merged.findIndex(m=>Math.abs(m.fx-w.fx)<0.02&&Math.abs(m.fy-w.fy)<0.02);
+          if(at<0)merged.push(w);
+          else if(w.conf>merged[at].conf)merged[at]=w;
+        }
+      }
+      const retryItems=finish(merged);
+      if(namedCount(retryItems)>namedCount(items)
+        ||(namedCount(retryItems)===namedCount(items)&&retryItems.length>items.length))
+        items=retryItems;
+    }
+    return items;
   }finally{await worker.terminate()}
 }
 async function ocrImage(file,tabKind){
   const bitmap=await loadBitmap(file);
-  try{return await ocrCanvas(bitmap,tabKind)}finally{bitmap.close()}
+  try{return await ocrCanvas(bitmap,tabKind,false)}finally{bitmap.close()}
 }
 function renderScanReview(){
   const box=$("scan-review");
@@ -1938,7 +2104,7 @@ async function onScanFiles(files){
         prog.classList.remove("hidden");
         let corners=DEFAULT_PANEL_CORNERS;
         try{
-          const detected=await detectPanelCorners(f);
+          const detected=await detectPanelCornersFor(f,false);
           if(detected)corners=detected;
         }catch(e){/* 検出失敗時は既定の四角形を合わせてもらう */}
         prog.classList.add("hidden");
@@ -1958,12 +2124,39 @@ async function onScanFiles(files){
         dropPreview(shot.id);
         scanPreviews[shot.id]=warped.previewUrl;
         renderScanCounts();
-        fileItems=await ocrCanvas(warped.canvas,tabKind);
+        fileItems=await ocrCanvas(warped.canvas,tabKind,true);
       }else{
+        /* Screenshot mode: detect the stash frame and normalize by
+           it, so a full-screen shot and a tight crop of just the tab
+           both reach the reader as the same panel-filling image and
+           slot positions are frame-relative either way. Detection
+           failure or implausible corners fall back to the image
+           as-is; a normalized read that comes back nearly empty
+           also falls back, and the fuller result wins. */
+        prog.textContent=(prefix?prefix+"のスタッシュ枠を検出中…":"スタッシュ枠を検出中…");
+        prog.classList.remove("hidden");
+        let corners=null;
+        try{
+          const detected=await detectPanelCornersFor(f,true);
+          if(detected&&isSanePanelCorners(detected))corners=detected;
+        }catch(e){/* 検出失敗時は元画像をそのまま読む */}
         prog.textContent=(prefix?prefix+"を読み取り中…":"スクショを読み取り中…")
           +"（初回はOCRの読み込みで少し時間がかかります）";
-        prog.classList.remove("hidden");
-        fileItems=await ocrImage(f,tabKind);
+        if(corners){
+          const warped=await warpPanelPhoto(f,corners);
+          dropPreview(shot.id);
+          scanPreviews[shot.id]=warped.previewUrl;
+          renderScanCounts();
+          fileItems=await ocrCanvas(warped.canvas,tabKind,true);
+          if(fileItems.length<=2){
+            try{
+              const original=await ocrImage(f,tabKind);
+              if(original.length>fileItems.length)fileItems=original;
+            }catch(e){/* 正規化した読み取り結果を残す */}
+          }
+        }else{
+          fileItems=await ocrImage(f,tabKind);
+        }
       }
       result.read=true;
       /* Merge same-name guesses within this image only; duplicates
@@ -1995,7 +2188,7 @@ async function onScanFiles(files){
       scanItems=[{name:"",count:"1",include:true,entryId:null}];
       err.textContent=scanMode==="photo"
         ?"数字を読み取れませんでした。四隅をスタッシュ枠の角にぴったり合わせて、もう一度試してください。確認画面で手入力することもできます。"
-        :"数字を読み取れませんでした。確認画面で手入力するか、スロット部分だけを切り抜いたスクショで試してください。";
+        :"数字を読み取れませんでした。確認画面で手入力するか、全画面のスクショかスタッシュ部分の切り抜きで試してください。";
       err.classList.remove("hidden");
     }else{
       scanItems=items;
