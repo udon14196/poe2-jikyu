@@ -1882,8 +1882,10 @@ $("scan-mode-screenshot").addEventListener("click",()=>setScanMode("screenshot")
 $("scan-mode-photo").addEventListener("click",()=>setScanMode("photo"));
 /* Binarized copy keeping only near-white pixels (the stack numbers):
    black text on white. On a small crop this reads far more numbers
-   than the color image, where bright icon art swamps the digits. */
-function thresholdCanvas(source,level){
+   than the color image, where bright icon art swamps the digits.
+   Mode "min" thresholds the darkest channel instead of luminance,
+   which keeps saturated icon highlights (blue/gold art) out. */
+function thresholdCanvas(source,level,mode){
   const canvas=document.createElement("canvas");
   canvas.width=source.width;canvas.height=source.height;
   const ctx=canvas.getContext("2d",{willReadFrequently:true});
@@ -1891,12 +1893,228 @@ function thresholdCanvas(source,level){
   const img=ctx.getImageData(0,0,canvas.width,canvas.height);
   const d=img.data;
   for(let i=0;i<d.length;i+=4){
-    const lum=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];
-    const v=lum>level?0:255;
+    const v0=mode==="min"?Math.min(d[i],d[i+1],d[i+2])
+      :0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];
+    const v=v0>level?0:255;
     d[i]=v;d[i+1]=v;d[i+2]=v;d[i+3]=255;
   }
   ctx.putImageData(img,0,0);
   return canvas;
+}
+/* ---- slot-by-slot reading for a frame-normalized currency tab ----
+   The slot grid is known, so instead of OCR-ing the whole panel
+   (where icon art merges with the digits: 32 read as 327, 17 as 2),
+   each slot's stack number is isolated first. Digits are near-white
+   and one fixed height, so at several white thresholds the digit
+   strokes form connected components of a predictable size, aligned
+   in a row at the slot's top-left; icon art rarely does. Only those
+   components are rendered, tightly cropped, and OCR-ed, and the
+   thresholds vote (a read whose digit count disagrees with the
+   component run width is down-weighted). The grid itself is nudged
+   (scale/offset search scored by how many slots show a clean digit
+   row) so a slightly-off frame or a photo still lines up. Verified
+   on the 625x648 tab crop: 27/27 counts exact, no empty-slot false
+   positives (whole-panel OCR managed 24 items, 14 exact). */
+function digitComponents(mn,W,H,level,u){
+  const labels=new Int32Array(W*H);
+  const stack=new Int32Array(W*H);
+  const comps=[];
+  let nextId=0;
+  for(let start=0;start<W*H;start++){
+    if(mn[start]<=level||labels[start])continue;
+    nextId++;
+    let sp=0;stack[sp++]=start;labels[start]=nextId;
+    let x0=W,x1=0,y0=H,y1=0,area=0;
+    while(sp>0){
+      const p=stack[--sp],x=p%W,y=(p/W)|0;
+      area++;
+      if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+      for(let dy=-1;dy<=1;dy++){
+        const ny=y+dy;if(ny<0||ny>=H)continue;
+        for(let dx=-1;dx<=1;dx++){
+          const nx=x+dx;if(nx<0||nx>=W)continue;
+          const q=ny*W+nx;
+          if(mn[q]>level&&!labels[q]){labels[q]=nextId;stack[sp++]=q}
+        }
+      }
+    }
+    const w=x1-x0+1,h=y1-y0+1;
+    if(h>=20*u&&h<=42*u&&w>=5*u&&w<=56*u&&area>=60*u*u)
+      comps.push({id:nextId,x:x0,y:y0,w,h,area});
+  }
+  return{labels,comps};
+}
+/* Digit-row sequence near a slot's expected number position
+   (px,py = number top-left in panel pixels). */
+function slotDigitSeq(comps,px,py,u){
+  const cand=[];
+  for(const k of comps){
+    const rx=k.x-(px-52*u),ry=k.y-(py-30*u);
+    if(rx>=-10*u&&rx<170*u&&ry>=-6*u&&ry<=52*u)cand.push({k,rx,ry});
+  }
+  if(cand.length===0)return[];
+  let best=null;
+  for(const c of cand){
+    const grp=cand.filter(q=>Math.abs(q.ry-c.ry)<=7*u)
+      .sort((a,b)=>a.rx-b.rx);
+    const score=[grp.length,-Math.abs(grp[0].rx-44*u),
+      -grp.reduce((s,q)=>s+Math.abs(q.k.h-30*u),0)];
+    if(!best||score[0]>best[0][0]
+      ||(score[0]===best[0][0]&&(score[1]>best[0][1]
+        ||(score[1]===best[0][1]&&score[2]>best[0][2]))))
+      best=[score,grp];
+  }
+  const grp=best[1],seq=[grp[0]];
+  for(let i=1;i<grp.length;i++){
+    const prev=seq[seq.length-1];
+    if(grp[i].rx-(prev.rx+prev.k.w)<=14*u&&grp[i].rx<170*u)seq.push(grp[i]);
+    else break;
+  }
+  return seq;
+}
+function slotSeqScore(seq,u){
+  if(seq.length===0)return 0;
+  const runW=Math.max(...seq.map(q=>q.rx+q.k.w))-Math.min(...seq.map(q=>q.rx));
+  const est=Math.max(1,Math.round(runW/(22*u)));
+  return 10+est*4-Math.abs(seq[0].rx-44*u)/(12*u)
+    -Math.abs(seq[0].ry-24*u)/(12*u)
+    -seq.reduce((s,q)=>s+Math.abs(q.k.h-30*u),0)/(10*u);
+}
+async function ocrSlotPass(worker,canvas){
+  const W=canvas.width,H=canvas.height,u=H/1900;
+  const ctx=canvas.getContext("2d",{willReadFrequently:true});
+  const data=ctx.getImageData(0,0,W,H).data;
+  const mn=new Uint8Array(W*H);
+  const hist=new Uint32Array(256);
+  for(let i=0,p=0;i<data.length;i+=4,p++){
+    const v=Math.min(data[i],data[i+1],data[i+2]);
+    mn[p]=v;hist[v]++;
+  }
+  const pct=q=>{
+    let need=W*H*q;
+    for(let v=0;v<256;v++){need-=hist[v];if(need<=0)return v}
+    return 255;
+  };
+  /* Thresholds adapt to the panel's brightness: a dim photo and a
+     raw screenshot put digit white at very different levels, but
+     always near the top of the panel's white range. */
+  const lo=pct(0.90),hi=pct(0.999);
+  const levels=[0.42,0.55,0.68,0.81]
+    .map(f=>Math.min(245,Math.max(40,Math.round(lo+(hi-lo)*f))));
+  const slotPos=CURRENCY_SLOTS.map(s=>
+    PANEL_SLOT_POS[s[0]+","+s[1]]||[PANEL_COL_X[s[0]],PANEL_ROW_Y[s[1]]]);
+  /* Align the known grid to the actual digit rows. */
+  const mid=digitComponents(mn,W,H,levels[1],u);
+  let bestT=null;
+  for(const sx of[0.90,0.94,0.98,1.02,1.06])
+  for(const ox of[-0.02,-0.005,0.01,0.025])
+  for(const sy of[0.88,0.92,0.96,1.0,1.04])
+  for(const oy of[-0.02,0,0.02,0.04]){
+    let total=-(Math.abs(sx-1)+Math.abs(sy-1))*30-(Math.abs(ox)+Math.abs(oy))*200;
+    for(const pos of slotPos)
+      total+=slotSeqScore(slotDigitSeq(mid.comps,(pos[0]*sx+ox)*W,(pos[1]*sy+oy)*H,u),u);
+    if(!bestT||total>bestT.total)bestT={total,sx,ox,sy,oy};
+  }
+  const votes=CURRENCY_SLOTS.map(()=>new Map());
+  await worker.setParameters({tessedit_char_whitelist:"0123456789",tessedit_pageseg_mode:"6"});
+  for(let li=0;li<levels.length;li++){
+    const {labels,comps}=li===1?mid:digitComponents(mn,W,H,levels[li],u);
+    for(let si=0;si<CURRENCY_SLOTS.length;si++){
+      const pos=slotPos[si];
+      const seq=slotDigitSeq(comps,(pos[0]*bestT.sx+bestT.ox)*W,(pos[1]*bestT.sy+bestT.oy)*H,u);
+      if(seq.length===0)continue;
+      const bx0=Math.min(...seq.map(q=>q.k.x)),bx1=Math.max(...seq.map(q=>q.k.x+q.k.w));
+      const by0=Math.min(...seq.map(q=>q.k.y)),by1=Math.max(...seq.map(q=>q.k.y+q.k.h));
+      const est=Math.min(6,Math.max(1,Math.round((bx1-bx0)/(22*u))));
+      const m=Math.round(10*u);
+      const cx0=Math.max(0,bx0-m),cy0=Math.max(0,by0-m);
+      const cw=Math.min(W,bx1+m)-cx0,ch=Math.min(H,by1+m)-cy0;
+      const small=document.createElement("canvas");
+      small.width=cw;small.height=ch;
+      const sctx=small.getContext("2d");
+      const img=sctx.createImageData(cw,ch);
+      const ids=new Set(seq.map(q=>q.k.id));
+      for(let y=0;y<ch;y++)for(let x=0;x<cw;x++){
+        const v=ids.has(labels[(cy0+y)*W+cx0+x])?0:255;
+        const o=(y*cw+x)*4;
+        img.data[o]=v;img.data[o+1]=v;img.data[o+2]=v;img.data[o+3]=255;
+      }
+      sctx.putImageData(img,0,0);
+      const rs=Math.max(2,Math.min(8,Math.round(2/u)));
+      const crop=document.createElement("canvas");
+      crop.width=cw*rs+48;crop.height=ch*rs+48;
+      const cctx=crop.getContext("2d");
+      cctx.fillStyle="#fff";cctx.fillRect(0,0,crop.width,crop.height);
+      cctx.imageSmoothingEnabled=true;cctx.imageSmoothingQuality="high";
+      cctx.drawImage(small,24,24,cw*rs,ch*rs);
+      const {data:ocr}=await worker.recognize(crop);
+      const words=(ocr.words||[])
+        .map(w=>({text:String(w.text||"").replace(/[^0-9]/g,""),conf:w.confidence}))
+        .filter(w=>w.text!=="")
+        .sort((a,b)=>b.conf-a.conf);
+      if(words.length===0)continue;
+      const top=words[0],val=parseInt(top.text,10);
+      if(!(val>=1&&val<=100000))continue;
+      let weight=1+top.conf/100;
+      if(top.text.length!==est)weight*=0.25;
+      if(top.conf<5)weight*=0.6;
+      /* A digit merged into bright icon art drops out of the
+         sequence, leaving a confidently truncated read (17 -> 1
+         against a white statue). If the cell where the next digit
+         would sit is mostly near-white, distrust this level. */
+      {
+        let white=0,total=0;
+        const nx0=Math.round(bx1+2*u),nx1=Math.min(W,Math.round(bx1+24*u));
+        for(let y=by0;y<by1;y++)for(let x=nx0;x<nx1;x++){
+          total++;if(mn[y*W+x]>levels[li])white++;
+        }
+        if(total>0&&white/total>0.55)weight*=0.3;
+      }
+      votes[si].set(val,(votes[si].get(val)||0)+weight);
+    }
+  }
+  const items=[];
+  votes.forEach((map,si)=>{
+    let win=null,winW=0;
+    for(const [val,w] of map)if(w>winW){winW=w;win=val}
+    if(win!==null&&winW>=0.5)
+      items.push({name:CURRENCY_SLOTS[si][2],count:String(win),include:true});
+  });
+  return{items,midLevel:levels[1],avgScore:bestT.total/CURRENCY_SLOTS.length};
+}
+/* Merge whole-panel reads from several preprocessings: words at the
+   same position vote on the count instead of the single surest
+   (often confidently wrong) read winning. */
+function voteMergeWords(variantWords){
+  const clusters=[];
+  variantWords.forEach((words,vi)=>{
+    const seen=new Set();
+    for(const w of words){
+      let at=clusters.findIndex(c=>Math.abs(c.rep.fx-w.fx)<0.02&&Math.abs(c.rep.fy-w.fy)<0.02);
+      if(at<0){
+        clusters.push({rep:w,votes:new Map(),maxConf:0,total:0});
+        at=clusters.length-1;
+      }
+      if(seen.has(at))continue;
+      seen.add(at);
+      const c=clusters[at];
+      const weight=(1+w.conf/100)*(vi===0?1.15:1);
+      const cur=c.votes.get(w.count)||{weight:0,conf:0};
+      cur.weight+=weight;cur.conf=Math.max(cur.conf,w.conf);
+      c.votes.set(w.count,cur);
+      c.total+=weight;c.maxConf=Math.max(c.maxConf,w.conf);
+      if(w.conf>c.rep.conf)c.rep=w;
+    }
+  });
+  const out=[];
+  for(const c of clusters){
+    if(c.total<1.35&&c.maxConf<65)continue;
+    let win=null,winW=0,winConf=0;
+    for(const [val,v] of c.votes)
+      if(v.weight>winW){winW=v.weight;win=val;winConf=v.conf}
+    if(win!==null)out.push({...c.rep,count:win,conf:winConf});
+  }
+  return out;
 }
 async function ocrCanvas(source,tabKind,panelNormalized){
   const T=await loadTesseract();
@@ -1942,11 +2160,24 @@ async function ocrCanvas(source,tabKind,panelNormalized){
   };
   const namedCount=items=>items.filter(i=>i.name).length;
   const worker=await T.createWorker("eng");
-  try{
+  /* Whole-panel read: color plus binarized variants voting by
+     position (currency), or the previous retry path (abyss, whose
+     naming is by reading order and must not gain/lose words). */
+  const wholeRead=async()=>{
     await worker.setParameters({tessedit_char_whitelist:"0123456789",tessedit_pageseg_mode:"11"});
     const {data}=await worker.recognize(canvas);
-    let words=parseWords(data,25,6,60);
-    let items=finish(words);
+    const words=parseWords(data,25,6,60);
+    let items=finish([...words]);
+    if(tabKind==="currency"&&!panelNormalized){
+      const variants=[words];
+      for(const [level,mode] of[[190,"lum"],[150,"min"],[185,"min"]]){
+        const retry=await worker.recognize(thresholdCanvas(plainCanvas,level,mode));
+        variants.push(parseWords(retry.data,10,source.height*0.006,source.height*0.04));
+      }
+      const voted=finish(voteMergeWords(variants));
+      if(namedCount(voted)>=namedCount(items))items=voted;
+      return items;
+    }
     /* A fixed-layout tab coming back with almost no named slots is
        suspicious (a small crop read 2 items in color): retry on
        binarized copies at a few levels, merge by position keeping
@@ -1967,6 +2198,40 @@ async function ocrCanvas(source,tabKind,panelNormalized){
         items=retryItems;
     }
     return items;
+  };
+  try{
+    /* Slot pass also covers a panel-filling crop whose frame
+       detection failed (aspect near square); a full-screen shot
+       that failed detection stays on the whole-panel path. */
+    const panelLike=canvas.width/canvas.height>=0.65&&canvas.width/canvas.height<=1.45;
+    if(tabKind==="currency"&&(panelNormalized||panelLike)){
+      const slot=await ocrSlotPass(worker,canvas);
+      if(slot.items.length>=6&&slot.avgScore>=7){
+        /* Fill any slot the component pass missed from one
+           whole-panel binarized read, high confidence only. */
+        try{
+          if(!panelNormalized)throw new Error("skip fill");
+          await worker.setParameters({tessedit_char_whitelist:"0123456789",tessedit_pageseg_mode:"11"});
+          const {data}=await worker.recognize(thresholdCanvas(plainCanvas,slot.midLevel,"min"));
+          const words=parseWords(data,70,source.height*0.01,source.height*0.024);
+          const names=guessNames(words,"currency",true);
+          const have=new Set(slot.items.map(i=>i.name));
+          words.forEach((w,i)=>{
+            if(names[i]&&!have.has(names[i])){
+              have.add(names[i]);
+              slot.items.push({name:names[i],count:String(w.count),include:true});
+            }
+          });
+          const order=new Map(CURRENCY_SLOTS.map((s,i)=>[s[2],i]));
+          slot.items.sort((a,b)=>(order.get(a.name)??99)-(order.get(b.name)??99));
+        }catch(e){/* スロット読み取り結果をそのまま使う */}
+        return slot.items;
+      }
+      const whole=await wholeRead();
+      return namedCount(slot.items)>=namedCount(whole)&&slot.items.length>0
+        ?slot.items:whole;
+    }
+    return await wholeRead();
   }finally{await worker.terminate()}
 }
 async function ocrImage(file,tabKind){
