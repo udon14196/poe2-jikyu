@@ -200,6 +200,18 @@ button.auto-note{color:var(--accent);text-decoration:underline;font-weight:700;m
 @media(min-width:640px){.scan-list{grid-template-columns:1fr 1fr}}
 .scan-list li{display:flex;align-items:center;gap:.5rem;border-bottom:1px solid var(--border);padding:.35rem 0}
 .scan-list input[type="checkbox"]{width:1.25rem;height:1.25rem;accent-color:var(--accent);flex-shrink:0}
+.scan-mode{display:grid;grid-template-columns:1fr 1fr;gap:.25rem;background:var(--surface);
+  border:1px solid var(--border);border-radius:12px;padding:.25rem;margin-top:.6rem}
+.scan-mode button{border-radius:8px;padding:.5rem .75rem;font-weight:700;color:var(--dim);min-height:2.75rem}
+.scan-mode button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.corner-edit{margin-top:.75rem;border:1px solid var(--border);background:var(--surface);border-radius:8px;padding:.75rem}
+.corner-box{position:relative;margin:.5rem auto 0;max-width:28rem;touch-action:none;user-select:none;
+  overflow:hidden;border-radius:8px;border:1px solid var(--border)}
+.corner-box img{display:block;width:100%}
+.corner-box svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.corner-handle{position:absolute;width:2.25rem;height:2.25rem;min-height:0;padding:0;
+  transform:translate(-50%,-50%);border-radius:999px;border:3px solid #fff;background:var(--accent);
+  box-shadow:0 1px 4px rgba(0,0,0,.4);touch-action:none}
 footer{margin-top:2rem}
 .hidden{display:none!important}
 </style>
@@ -265,6 +277,11 @@ footer{margin-top:2rem}
           <strong style="display:inline-flex;align-items:center;gap:.4rem"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--accent)"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>スクショ・写真から読み取る</strong>
         </div>
         <p class="small" style="margin:.35rem 0 0">複数枚登録可能です。</p>
+        <div class="scan-mode" role="group" aria-label="読み取りモード">
+          <button type="button" id="scan-mode-screenshot" aria-pressed="true">スクショモード</button>
+          <button type="button" id="scan-mode-photo" aria-pressed="false">写真モード</button>
+        </div>
+        <p class="small" id="scan-mode-note" style="margin:.35rem 0 0">スクリーンショット用。そのまま読み取ります。</p>
         <input type="file" id="scan-file" accept="image/*" multiple class="hidden" aria-label="スタッシュのスクリーンショットを選ぶ" />
         <div class="scan-grid">
           <button type="button" class="scan-btn" id="scan-start-btn" aria-label="開始のスクショ・写真を選ぶ">
@@ -278,6 +295,7 @@ footer{margin-top:2rem}
             <span class="small" id="scan-end-count" style="font-weight:700">未読み込み</span>
           </button>
         </div>
+        <div class="corner-edit hidden" id="corner-edit"></div>
         <p class="small hidden" id="scan-progress" role="status" style="margin:.5rem 0 0;font-weight:700;color:var(--ember)"></p>
         <p class="msg-err hidden" id="scan-error" role="alert" style="margin:.5rem 0 0"></p>
         <p class="msg-ok hidden" id="scan-applied" role="status" style="margin:.5rem 0 0"></p>
@@ -1179,6 +1197,8 @@ const ABYSS_SLOT_ORDER=["保存された頭蓋骨","噛み切られた顎骨","�
   "アビスの反響のお告げ","支配者のお告げ","君主のお告げ","ブラックブラッドのお告げ",
   "腐食のお告げ","光のお告げ","左手のネクロマンシーのお告げ","右手のネクロマンシーのお告げ"];
 let scanTarget="start",scanItems=null,scanFiles=0;
+let scanMode="screenshot";
+try{if(localStorage.getItem("poe2-scan-mode")==="photo")scanMode="photo"}catch(e){}
 const scanPreviews={start:[],end:[]};
 function renderScanCounts(){
   renderFinishGate();
@@ -1235,15 +1255,325 @@ function guessNames(words,tabKind){
     return name;
   });
 }
-async function ocrImage(file,tabKind){
-  const T=await loadTesseract();
-  const bitmap=await createImageBitmap(file);
-  const scale=bitmap.width<1600?1600/bitmap.width:1;
-  const canvas=document.createElement("canvas");
-  canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);
-  const ctx=canvas.getContext("2d");
-  ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+/* ---- photo mode: perspective-correct a photo of a monitor/TV ----
+   The stash panel is a large gray rectangle, so its four edges are
+   located from the gray-region profile, the user can drag the corner
+   marks to fit, and the panel is warped flat before the usual OCR. */
+const DEFAULT_PANEL_CORNERS=[{x:30,y:230},{x:970,y:230},{x:970,y:790},{x:30,y:790}];
+async function loadBitmap(file){
+  try{return await createImageBitmap(file,{imageOrientation:"from-image"})}
+  catch(e){return await createImageBitmap(file)}
+}
+function smooth1d(vals,k){
+  const n=vals.length,half=(k/2)|0,out=new Float32Array(n);
+  for(let i=0;i<n;i++){let s=0;for(let j=-half;j<=half;j++)s+=vals[Math.min(n-1,Math.max(0,i+j))];out[i]=s/k}
+  return out;
+}
+function longestRun(vals,threshold,maxGap){
+  let best=null,start=-1,lastGood=-1,gap=0;
+  const record=()=>{if(start>=0&&(!best||lastGood-start>best[1]-best[0]))best=[start,lastGood]};
+  for(let i=0;i<vals.length;i++){
+    if(vals[i]>threshold){if(start<0)start=i;lastGood=i;gap=0}
+    else if(start>=0){gap++;if(gap>maxGap){record();start=-1;gap=0}}
+  }
+  record();
+  return best;
+}
+function fitLine(pts){
+  const n=pts.length;let sx=0,sy=0,sxx=0,sxy=0;
+  for(const p of pts){sx+=p[0];sy+=p[1];sxx+=p[0]*p[0];sxy+=p[0]*p[1]}
+  const denom=n*sxx-sx*sx;
+  if(Math.abs(denom)<1e-9)return[0,sy/n];
+  const a=(n*sxy-sx*sy)/denom;
+  return[a,(sy-a*sx)/n];
+}
+function percentileOf(sorted,p){
+  if(sorted.length===0)return 0;
+  const idx=(sorted.length-1)*p/100,lo=Math.floor(idx),hi=Math.ceil(idx);
+  return sorted[lo]+(sorted[hi]-sorted[lo])*(idx-lo);
+}
+/* Fit v=a*t+b to edge samples, taking a percentile per bin so samples
+   that landed inside a slot (past the true edge) do not pull the line. */
+function fitEdgeLine(pts,pct,fallback){
+  if(pts.length<12)return fallback;
+  let tMin=Infinity,tMax=-Infinity;
+  for(const p of pts){if(p[0]<tMin)tMin=p[0];if(p[0]>tMax)tMax=p[0]}
+  const bins=[];
+  for(let i=0;i<12;i++){
+    const lo=tMin+(tMax-tMin)*i/12,hi=tMin+(tMax-tMin)*(i+1)/12;
+    const inBin=pts.filter(p=>p[0]>=lo&&(i===11?p[0]<=hi:p[0]<hi));
+    if(inBin.length>=3){
+      const vs=inBin.map(p=>p[1]).sort((a,b)=>a-b);
+      bins.push([inBin.reduce((s,p)=>s+p[0],0)/inBin.length,percentileOf(vs,pct)]);
+    }
+  }
+  if(bins.length<3)return fallback;
+  let line=fitLine(bins);
+  const residuals=bins.map(p=>p[1]-(line[0]*p[0]+line[1]));
+  const med=percentileOf([...residuals].sort((a,b)=>a-b),50);
+  const mad=percentileOf(residuals.map(r=>Math.abs(r-med)).sort((a,b)=>a-b),50)+1e-6;
+  const keep=bins.filter((p,i)=>Math.abs(residuals[i])<Math.max(3,3*1.4826*mad));
+  if(keep.length>=3)line=fitLine(keep);
+  return line;
+}
+/* Locate the stash panel corners (normalized 0-1000, TL/TR/BR/BL),
+   or null when no panel-like gray rectangle is found. */
+async function detectPanelCorners(file){
+  const bitmap=await loadBitmap(file);
+  try{
+    const scale=480/Math.max(bitmap.width,bitmap.height);
+    const w=Math.max(1,Math.round(bitmap.width*scale)),h=Math.max(1,Math.round(bitmap.height*scale));
+    const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;
+    const ctx=canvas.getContext("2d",{willReadFrequently:true});
+    if(!ctx)return null;
+    ctx.drawImage(bitmap,0,0,w,h);
+    const data=ctx.getImageData(0,0,w,h).data;
+    const gray=new Float32Array(w*h);
+    for(let i=0;i<w*h;i++){
+      const r=data[i*4],g=data[i*4+1],b=data[i*4+2];
+      const mx=Math.max(r,g,b),mn=Math.min(r,g,b);
+      gray[i]=(mx-mn<38&&mx>55&&mx<185)?1:0;
+    }
+    const rowFrac=new Float32Array(h);
+    for(let y=0;y<h;y++){let s=0;for(let x=0;x<w;x++)s+=gray[y*w+x];rowFrac[y]=s/w}
+    const rowBand=longestRun(smooth1d(rowFrac,5),0.25,8);
+    if(!rowBand||rowBand[1]-rowBand[0]<h*0.25)return null;
+    const top=rowBand[0],bottom=rowBand[1];
+    const cy0=Math.round(top+(bottom-top)*0.2),cy1=Math.round(top+(bottom-top)*0.8);
+    const colFrac=new Float32Array(w);
+    for(let x=0;x<w;x++){let s=0;for(let y=cy0;y<cy1;y++)s+=gray[y*w+x];colFrac[x]=s/Math.max(1,cy1-cy0)}
+    const colBand=longestRun(smooth1d(colFrac,5),0.22,Math.round(w*0.18));
+    if(!colBand||colBand[1]-colBand[0]<w*0.35)return null;
+    const left=colBand[0],right=colBand[1];
+    /* gray density smoothed along each axis, for edge crossings */
+    const gv=new Float32Array(w*h),gh=new Float32Array(w*h);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      let sv=0,sh=0;
+      for(let k=-4;k<=4;k++){
+        sv+=gray[Math.min(h-1,Math.max(0,y+k))*w+x];
+        sh+=gray[y*w+Math.min(w-1,Math.max(0,x+k))];
+      }
+      gv[y*w+x]=sv/9;gh[y*w+x]=sh/9;
+    }
+    const marginY=Math.round(h*0.045),marginX=Math.round(w*0.06);
+    let pts=[];
+    for(let x=left;x<=right;x++){
+      for(let y=Math.max(1,top-marginY);y<Math.min(h,top+marginY);y++){
+        if(gv[y*w+x]>0.42){
+          let before=1;for(let k=Math.max(0,y-7);k<y;k++)before=Math.min(before,gv[k*w+x]);
+          if(before<0.3){pts.push([x,y]);break}
+        }
+      }
+    }
+    const topLine=fitEdgeLine(pts,20,[0,top]);
+    pts=[];
+    for(let x=left;x<=right;x++){
+      for(let y=Math.min(h-2,bottom+marginY);y>Math.max(0,bottom-marginY);y--){
+        if(gv[y*w+x]>0.42){
+          let after=1;for(let k=y+1;k<Math.min(h,y+8);k++)after=Math.min(after,gv[k*w+x]);
+          if(after<0.3){pts.push([x,y]);break}
+        }
+      }
+    }
+    const botLine=fitEdgeLine(pts,80,[0,bottom]);
+    pts=[];
+    for(let y=top;y<=bottom;y++){
+      for(let x=Math.max(1,left-marginX);x<Math.min(w,left+marginX);x++){
+        if(gh[y*w+x]>0.42){
+          let before=1;for(let k=Math.max(0,x-7);k<x;k++)before=Math.min(before,gh[y*w+k]);
+          if(before<0.3){pts.push([y,x]);break}
+        }
+      }
+    }
+    const leftLine=fitEdgeLine(pts,20,[0,left]);
+    pts=[];
+    for(let y=top;y<=bottom;y++){
+      for(let x=Math.min(w-2,right+marginX);x>Math.max(0,right-marginX);x--){
+        if(gh[y*w+x]>0.42){
+          let after=1;for(let k=x+1;k<Math.min(w,x+8);k++)after=Math.min(after,gh[y*w+k]);
+          if(after<0.3){pts.push([y,x]);break}
+        }
+      }
+    }
+    const rightLine=fitEdgeLine(pts,80,[0,right]);
+    if(Math.abs(topLine[0])>0.5||Math.abs(botLine[0])>0.5||Math.abs(leftLine[0])>0.5||Math.abs(rightLine[0])>0.5)return null;
+    const intersect=(hl,vl)=>{
+      const x=(vl[0]*hl[1]+vl[1])/(1-vl[0]*hl[0]);
+      return{x:x,y:hl[0]*x+hl[1]};
+    };
+    const raw=[intersect(topLine,leftLine),intersect(topLine,rightLine),
+      intersect(botLine,rightLine),intersect(botLine,leftLine)];
+    const topLen=Math.hypot(raw[1].x-raw[0].x,raw[1].y-raw[0].y);
+    const leftLen=Math.hypot(raw[3].x-raw[0].x,raw[3].y-raw[0].y);
+    if(topLen<w*0.3||leftLen<h*0.2)return null;
+    const ratio=topLen/Math.max(1,leftLen);
+    if(ratio<0.45||ratio>2.4)return null;
+    if(!(raw[0].x<raw[1].x&&raw[3].x<raw[2].x&&raw[0].y<raw[3].y&&raw[1].y<raw[2].y))return null;
+    return raw.map(c=>({
+      x:Math.min(1000,Math.max(0,c.x/w*1000)),
+      y:Math.min(1000,Math.max(0,c.y/h*1000))
+    }));
+  }finally{bitmap.close()}
+}
+/* Solve the 8x8 system for a homography mapping dst points to src points. */
+function solveHomography(dst,src){
+  const a=[],b=[];
+  for(let i=0;i<4;i++){
+    const d=dst[i],s=src[i];
+    a.push([d.x,d.y,1,0,0,0,-s.x*d.x,-s.x*d.y]);b.push(s.x);
+    a.push([0,0,0,d.x,d.y,1,-s.y*d.x,-s.y*d.y]);b.push(s.y);
+  }
+  for(let col=0;col<8;col++){
+    let pivot=col;
+    for(let row=col+1;row<8;row++)
+      if(Math.abs(a[row][col])>Math.abs(a[pivot][col]))pivot=row;
+    if(Math.abs(a[pivot][col])<1e-12)return null;
+    const tmpRow=a[col];a[col]=a[pivot];a[pivot]=tmpRow;
+    const tmpB=b[col];b[col]=b[pivot];b[pivot]=tmpB;
+    for(let row=0;row<8;row++){
+      if(row===col)continue;
+      const factor=a[row][col]/a[col][col];
+      if(factor===0)continue;
+      for(let k=col;k<8;k++)a[row][k]-=factor*a[col][k];
+      b[row]-=factor*b[col];
+    }
+  }
+  return b.map((v,i)=>v/a[i][i]);
+}
+/* Warp the panel quadrilateral (corners normalized 0-1000) flat. */
+async function warpPanelPhoto(file,corners){
+  const bitmap=await loadBitmap(file);
+  const srcScale=Math.min(1,2400/Math.max(bitmap.width,bitmap.height));
+  const srcW=Math.max(1,Math.round(bitmap.width*srcScale));
+  const srcH=Math.max(1,Math.round(bitmap.height*srcScale));
+  const srcCanvas=document.createElement("canvas");
+  srcCanvas.width=srcW;srcCanvas.height=srcH;
+  const srcCtx=srcCanvas.getContext("2d",{willReadFrequently:true});
+  if(!srcCtx)throw new Error("画像を変換できませんでした");
+  srcCtx.drawImage(bitmap,0,0,srcW,srcH);
   bitmap.close();
+  const srcData=srcCtx.getImageData(0,0,srcW,srcH);
+  const pts=corners.map(c=>({x:c.x/1000*srcW,y:c.y/1000*srcH}));
+  const dist=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
+  const edgeW=(dist(pts[0],pts[1])+dist(pts[3],pts[2]))/2;
+  const edgeH=(dist(pts[0],pts[3])+dist(pts[1],pts[2]))/2;
+  const outScale=1500/Math.max(edgeW,edgeH,1);
+  const outW=Math.max(400,Math.round(edgeW*outScale));
+  const outH=Math.max(400,Math.round(edgeH*outScale));
+  const hm=solveHomography(
+    [{x:0,y:0},{x:outW,y:0},{x:outW,y:outH},{x:0,y:outH}],pts);
+  if(!hm)throw new Error("四隅の位置では補正できませんでした");
+  const outCanvas=document.createElement("canvas");
+  outCanvas.width=outW;outCanvas.height=outH;
+  const outCtx=outCanvas.getContext("2d");
+  if(!outCtx)throw new Error("画像を変換できませんでした");
+  const outData=outCtx.createImageData(outW,outH);
+  const sp=srcData.data,op=outData.data;
+  for(let y=0;y<outH;y++){
+    for(let x=0;x<outW;x++){
+      const denom=hm[6]*x+hm[7]*y+1;
+      const sx=(hm[0]*x+hm[1]*y+hm[2])/denom;
+      const sy=(hm[3]*x+hm[4]*y+hm[5])/denom;
+      const oi=(y*outW+x)*4;
+      if(sx<0||sy<0||sx>srcW-1||sy>srcH-1){op[oi+3]=255;continue}
+      const x0=Math.floor(sx),y0=Math.floor(sy);
+      const x1=Math.min(x0+1,srcW-1),y1=Math.min(y0+1,srcH-1);
+      const fx=sx-x0,fy=sy-y0;
+      for(let ch=0;ch<3;ch++){
+        const top=sp[(y0*srcW+x0)*4+ch]*(1-fx)+sp[(y0*srcW+x1)*4+ch]*fx;
+        const bottom=sp[(y1*srcW+x0)*4+ch]*(1-fx)+sp[(y1*srcW+x1)*4+ch]*fx;
+        op[oi+ch]=top*(1-fy)+bottom*fy;
+      }
+      op[oi+3]=255;
+    }
+  }
+  outCtx.putImageData(outData,0,0);
+  return{canvas:outCanvas,previewUrl:outCanvas.toDataURL("image/jpeg",0.92)};
+}
+/* Corner adjustment UI: resolves with the corners, or null on cancel. */
+function editPanelCorners(file,label,initial){
+  return new Promise(resolve=>{
+    const box=$("corner-edit");
+    const corners=initial.map(c=>({x:c.x,y:c.y}));
+    const url=URL.createObjectURL(file);
+    box.classList.remove("hidden");
+    box.innerHTML='<strong style="font-size:.9rem">'+esc(label)+'</strong>'
+      +'<p class="small" style="margin:.25rem 0 0">丸い印をドラッグして、スタッシュ枠（アイテムが並ぶ大きな枠）の四隅に合わせてください。合ったら下のボタンで補正して読み取ります。</p>'
+      +'<div class="corner-box" id="corner-box">'
+      +'<img src="'+url+'" alt="傾き補正する写真" draggable="false">'
+      +'<svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">'
+      +'<polygon id="corner-poly" fill="rgba(82,102,235,0.15)" stroke="var(--accent)" stroke-width="3" vector-effect="non-scaling-stroke"></polygon></svg>'
+      +corners.map((c,i)=>'<button type="button" class="corner-handle" data-corner="'+i+'" aria-label="四隅の印'+(i+1)+'（'+["左上","右上","右下","左下"][i]+'）をドラッグで移動"></button>').join("")
+      +'</div>'
+      +'<div class="row-flex" style="margin-top:.75rem">'
+      +'<button type="button" class="btn btn-accent" id="corner-ok" style="flex:1">この範囲で補正して読み取る</button>'
+      +'<button type="button" class="btn btn-ghost" id="corner-cancel">やめる</button></div>';
+    const cornerBox=$("corner-box"),poly=$("corner-poly");
+    const handles=[...box.querySelectorAll("[data-corner]")];
+    const update=()=>{
+      poly.setAttribute("points",corners.map(c=>c.x+","+c.y).join(" "));
+      handles.forEach((el,i)=>{el.style.left=(corners[i].x/10)+"%";el.style.top=(corners[i].y/10)+"%"});
+    };
+    update();
+    let dragIdx=null;
+    const moveTo=e=>{
+      if(dragIdx===null)return;
+      const rect=cornerBox.getBoundingClientRect();
+      corners[dragIdx]={
+        x:Math.min(1000,Math.max(0,(e.clientX-rect.left)/rect.width*1000)),
+        y:Math.min(1000,Math.max(0,(e.clientY-rect.top)/rect.height*1000))
+      };
+      update();
+    };
+    handles.forEach((el,i)=>{
+      el.addEventListener("pointerdown",e=>{
+        e.preventDefault();dragIdx=i;
+        if(el.setPointerCapture)el.setPointerCapture(e.pointerId);
+      });
+      el.addEventListener("pointermove",moveTo);
+      el.addEventListener("pointerup",()=>{dragIdx=null});
+      el.addEventListener("pointercancel",()=>{dragIdx=null});
+    });
+    cornerBox.addEventListener("pointermove",moveTo);
+    cornerBox.addEventListener("pointerup",()=>{dragIdx=null});
+    cornerBox.addEventListener("pointercancel",()=>{dragIdx=null});
+    const finish=result=>{
+      box.classList.add("hidden");box.innerHTML="";
+      URL.revokeObjectURL(url);
+      resolve(result);
+    };
+    $("corner-ok").addEventListener("click",()=>finish(corners));
+    $("corner-cancel").addEventListener("click",()=>finish(null));
+    box.scrollIntoView({behavior:"smooth",block:"nearest"});
+  });
+}
+function renderScanMode(){
+  $("scan-mode-screenshot").setAttribute("aria-pressed",scanMode==="screenshot"?"true":"false");
+  $("scan-mode-photo").setAttribute("aria-pressed",scanMode==="photo"?"true":"false");
+  $("scan-mode-note").textContent=scanMode==="photo"
+    ?"モニター・テレビを撮影した写真用。スタッシュ枠の四隅を合わせて傾き・遠近を補正してから読み取ります。"
+    :"スクリーンショット用。そのまま読み取ります。";
+}
+function setScanMode(mode){
+  scanMode=mode;
+  try{localStorage.setItem("poe2-scan-mode",mode)}catch(e){}
+  renderScanMode();
+}
+let scanBusy=false;
+function setScanBusy(busy){
+  scanBusy=busy;
+  for(const id of["scan-mode-screenshot","scan-mode-photo","scan-start-btn","scan-end-btn"])
+    $(id).disabled=busy;
+}
+$("scan-mode-screenshot").addEventListener("click",()=>setScanMode("screenshot"));
+$("scan-mode-photo").addEventListener("click",()=>setScanMode("photo"));
+async function ocrCanvas(source,tabKind){
+  const T=await loadTesseract();
+  const scale=source.width<1600?1600/source.width:1;
+  const canvas=document.createElement("canvas");
+  canvas.width=Math.round(source.width*scale);canvas.height=Math.round(source.height*scale);
+  const ctx=canvas.getContext("2d");
+  ctx.drawImage(source,0,0,canvas.width,canvas.height);
   const worker=await T.createWorker("eng");
   try{
     await worker.setParameters({tessedit_char_whitelist:"0123456789",tessedit_pageseg_mode:"11"});
@@ -1258,6 +1588,10 @@ async function ocrImage(file,tabKind){
     const names=guessNames(words,tabKind);
     return words.map((w,i)=>({name:names[i]||"",count:String(w.count),include:!!names[i]}));
   }finally{await worker.terminate()}
+}
+async function ocrImage(file,tabKind){
+  const bitmap=await loadBitmap(file);
+  try{return await ocrCanvas(bitmap,tabKind)}finally{bitmap.close()}
 }
 function renderScanReview(){
   const box=$("scan-review");
@@ -1320,21 +1654,60 @@ function applyScan(){
 }
 async function onScanFiles(files){
   const list=[...files].filter(f=>f.type.startsWith("image/"));
-  if(list.length===0)return;
-  scanFiles=list.length;
+  if(list.length===0||scanBusy)return;
+  const previewBase=scanPreviews[scanTarget].length;
   for(const f of list)scanPreviews[scanTarget].push(URL.createObjectURL(f));
   renderScanCounts();
   const prog=$("scan-progress"),err=$("scan-error");
   err.classList.add("hidden");$("scan-applied").classList.add("hidden");
-  prog.textContent="スクショを読み取り中…（初回はOCRの読み込みで少し時間がかかります）";
-  prog.classList.remove("hidden");
+  setScanBusy(true);
   try{
     const tabKind=d().farmType==="アビス"?"abyss":"currency"; /* タブ選択は廃止。アビスファーム時はアビスタブとして対応付ける */
-    let items=[];
-    for(const f of list)items=items.concat(await ocrImage(f,tabKind));
+    let items=[],readCount=0,skippedCount=0;
+    for(let idx=0;idx<list.length;idx++){
+      const f=list[idx];
+      const prefix=list.length>1?(idx+1)+"/"+list.length+"枚目":"";
+      let fileItems;
+      if(scanMode==="photo"){
+        prog.textContent=(prefix?prefix+"のスタッシュ枠を検出中…":"スタッシュ枠を検出中…");
+        prog.classList.remove("hidden");
+        let corners=DEFAULT_PANEL_CORNERS;
+        try{
+          const detected=await detectPanelCorners(f);
+          if(detected)corners=detected;
+        }catch(e){/* 検出失敗時は既定の四角形を合わせてもらう */}
+        prog.classList.add("hidden");
+        const chosen=await editPanelCorners(f,prefix?prefix+"の四隅合わせ":"スタッシュ枠の四隅合わせ",corners);
+        if(!chosen){skippedCount++;continue}
+        prog.textContent=(prefix?prefix+"を補正して読み取り中…":"傾きを補正して読み取り中…")
+          +"（初回はOCRの読み込みで少し時間がかかります）";
+        prog.classList.remove("hidden");
+        const warped=await warpPanelPhoto(f,chosen);
+        scanPreviews[scanTarget][previewBase+idx]=warped.previewUrl;
+        renderScanCounts();
+        fileItems=await ocrCanvas(warped.canvas,tabKind);
+      }else{
+        prog.textContent=(prefix?prefix+"を読み取り中…":"スクショを読み取り中…")
+          +"（初回はOCRの読み込みで少し時間がかかります）";
+        prog.classList.remove("hidden");
+        fileItems=await ocrImage(f,tabKind);
+      }
+      readCount++;
+      items=items.concat(fileItems);
+    }
+    scanFiles=readCount;
+    if(items.length===0&&readCount===0&&skippedCount>0){
+      scanItems=null;renderScanReview();
+      const msg=$("scan-applied");
+      msg.textContent="写真の読み取りをやめました。";
+      msg.classList.remove("hidden");
+      return;
+    }
     if(items.length===0){
       scanItems=[{name:"",count:"1",include:true}];
-      err.textContent="数字を読み取れませんでした。確認画面で手入力するか、スロット部分だけを切り抜いたスクショで試してください。";
+      err.textContent=scanMode==="photo"
+        ?"数字を読み取れませんでした。四隅をスタッシュ枠の角にぴったり合わせて、もう一度試してください。確認画面で手入力することもできます。"
+        :"数字を読み取れませんでした。確認画面で手入力するか、スロット部分だけを切り抜いたスクショで試してください。";
       err.classList.remove("hidden");
     }else{
       /* merge same-name guesses across images */
@@ -1354,7 +1727,7 @@ async function onScanFiles(files){
     renderScanReview();
     err.textContent="OCRを読み込めませんでした（ネット接続を確認してください）。確認画面で個数を手入力することもできます。";
     err.classList.remove("hidden");
-  }finally{prog.classList.add("hidden")}
+  }finally{prog.classList.add("hidden");setScanBusy(false)}
 }
 for(const t of["start","end"]){
   $("scan-"+t+"-btn").addEventListener("click",()=>{scanTarget=t;$("scan-file").click()});
@@ -1372,6 +1745,7 @@ setItemsOpen(!!state.itemsOpen,false);
 updateSummary();
 renderRecords();
 renderTodos();
+renderScanMode();
 renderScanCounts();
 
 </script>
