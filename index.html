@@ -193,8 +193,17 @@ button.auto-note{color:var(--accent);text-decoration:underline;font-weight:700;m
 .scan-grid{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.6rem}
 .scan-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.35rem;
   border:1px dashed var(--border);background:var(--surface);border-radius:var(--radius);
-  padding:.75rem .5rem;text-align:center;min-height:6rem;width:100%}
-.scan-btn img{height:4rem;width:auto;max-width:100%;object-fit:cover;border-radius:6px;border:1px solid var(--border)}
+  padding:.75rem .5rem;text-align:center;min-height:5rem;width:100%}
+.scan-shots{list-style:none;margin:.625rem 0 0;padding:0;display:grid;gap:.375rem}
+.scan-shots li{display:flex;align-items:center;gap:.625rem;border:1px solid var(--border);
+  background:var(--surface);border-radius:12px;padding:.5rem .625rem}
+.shot-thumb{width:3rem;height:3rem;flex-shrink:0;border-radius:6px;border:1px solid var(--border);object-fit:cover}
+.shot-thumb-empty{display:grid;place-items:center;background:var(--surface-2);color:var(--dim)}
+.shot-main{min-width:0;flex:1}
+.shot-title{display:block;font-size:.9rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shot-sub{display:block;font-size:.75rem;color:var(--dim)}
+.shot-sub-err{color:var(--loss)}
+.shot-del{flex-shrink:0;color:var(--loss)}
 .scan-review{margin-top:.75rem;border:1px solid var(--border);background:var(--surface);border-radius:8px;padding:.75rem}
 .scan-list{list-style:none;margin:.5rem 0 0;padding:0;display:grid;gap:.25rem 1.25rem}
 @media(min-width:640px){.scan-list{grid-template-columns:1fr 1fr}}
@@ -275,6 +284,7 @@ footer{margin-top:2rem}
       <div class="panel panel-dashed">
         <div class="row-flex" style="justify-content:space-between">
           <strong style="display:inline-flex;align-items:center;gap:.4rem"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--accent)"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>スクショ・写真から読み取る</strong>
+          <button type="button" class="btn btn-ghost btn-sm" id="scan-reset-btn" aria-label="読み込みをリセット" disabled><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>読み込みをリセット</button>
         </div>
         <p class="small" style="margin:.35rem 0 0">複数枚登録可能です。</p>
         <div class="scan-mode" role="group" aria-label="読み取りモード">
@@ -286,15 +296,14 @@ footer{margin-top:2rem}
         <div class="scan-grid">
           <button type="button" class="scan-btn" id="scan-start-btn" aria-label="開始のスクショ・写真を選ぶ">
             <strong style="font-size:.85rem;display:inline-flex;align-items:center;gap:.35rem"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--accent)"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>開始</strong>
-            <span class="small" id="scan-start-hint"></span>
             <span class="small" id="scan-start-count" style="font-weight:700">未読み込み</span>
           </button>
           <button type="button" class="scan-btn" id="scan-end-btn" aria-label="終了のスクショ・写真を選ぶ">
             <strong style="font-size:.85rem;display:inline-flex;align-items:center;gap:.35rem"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--accent)"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>終了</strong>
-            <span class="small" id="scan-end-hint"></span>
             <span class="small" id="scan-end-count" style="font-weight:700">未読み込み</span>
           </button>
         </div>
+        <ul class="scan-shots hidden" id="scan-shots" aria-label="読み込んだ画像"></ul>
         <div class="corner-edit hidden" id="corner-edit"></div>
         <p class="small hidden" id="scan-progress" role="status" style="margin:.5rem 0 0;font-weight:700;color:var(--ember)"></p>
         <p class="msg-err hidden" id="scan-error" role="alert" style="margin:.5rem 0 0"></p>
@@ -394,7 +403,8 @@ const ICON_PATHS={
   plus:'<path d="M5 12h14"/><path d="M12 5v14"/>',
   check:'<path d="M20 6 9 17l-5-5"/>',
   chevron:'<path d="m6 9 6 6 6-6"/>',
-  coins:'<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/>'
+  coins:'<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/>',
+  camera:'<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>'
 };
 const icon=n=>'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICON_PATHS[n]+"</svg>";
 function normalizeName(s){return String(s||"").trim().toLowerCase().replace(/[\s・\-_()（）']/g,"")}
@@ -429,7 +439,7 @@ function iconHtml(name,id,size){
 }
 
 /* ---- state ---- */
-function freshDraft(){return{farmType:FARM_TYPES[0],farmDetail:"",runs:0,expenses:"",tabletChaos:"",mapCostAuto:true,manualMinutes:"",accumulatedSec:0,runningSince:null,startScanCount:0,endScanCount:0,
+function freshDraft(){return{farmType:FARM_TYPES[0],farmDetail:"",runs:0,expenses:"",tabletChaos:"",mapCostAuto:true,manualMinutes:"",accumulatedSec:0,runningSince:null,startScanCount:0,endScanCount:0,scanEntries:[],
   rows:DEFAULT_CURRENCIES.map(name=>{const it=marketFor(name);return{name,start:"",end:"",price:it?formatPrice(it.priceDiv):(name==="神のオーブ"?"1":""),manualPrice:false}})}}
 let state={draft:freshDraft(),sessions:[],todos:[],itemsOpen:false,marketCache:null};
 try{
@@ -440,6 +450,51 @@ if(state.marketCache&&state.marketCache.items&&state.marketCache.items.length){
   market=state.marketCache;buildLookup();
 }
 if(state.draft)state.draft.expenses=""; /* その他経費（神）の旧入力を消す */
+/* ---- scan entries: one record per read image, with the row changes it
+   reflected, so an image can be deleted (or all readings reset) and its
+   reflection undone. Persisted with the draft; thumbnails are not. ---- */
+let scanIdSeq=0;
+function makeScanId(){scanIdSeq++;return "s"+Date.now().toString(36)+"-"+scanIdSeq+"-"+Math.random().toString(36).slice(2,8)}
+function sanitizeScanEntries(list){
+  if(!Array.isArray(list))return null;
+  return list.filter(e=>e&&typeof e.id==="string"&&(e.target==="start"||e.target==="end")&&Array.isArray(e.changes))
+    .map(e=>({id:e.id,batchId:typeof e.batchId==="string"?e.batchId:"",target:e.target,
+      label:(typeof e.label==="string"&&e.label?e.label:"画像").slice(0,60),
+      weight:typeof e.weight==="number"&&e.weight>=0?e.weight:1,
+      changes:e.changes.filter(c=>c&&typeof c.name==="string").map(c=>({name:c.name.slice(0,60),
+        before:c.before===null?null:String(c.before??"").slice(0,20),after:String(c.after??"").slice(0,20),
+        kind:c.kind==="add"?"add":"set"}))}))
+    .slice(-100);
+}
+if(state.draft){
+  const entries=sanitizeScanEntries(state.draft.scanEntries);
+  if(entries)state.draft.scanEntries=entries;
+  else{
+    /* Draft saved before per-image records existed: synthesize one entry
+       per target from the current counts so delete/reset can undo them. */
+    const legacy=[];
+    for(const target of["start","end"]){
+      const weight=(target==="start"?state.draft.startScanCount:state.draft.endScanCount)||0;
+      if(weight<=0)continue;
+      legacy.push({id:makeScanId(),batchId:"legacy",target,label:"前回の読み込み",weight,
+        changes:state.draft.rows.filter(r=>String(r[target]??"").trim()!=="")
+          .map(r=>({name:String(r.name).slice(0,60),before:"",after:String(r[target]).slice(0,20),kind:"set"}))});
+    }
+    state.draft.scanEntries=legacy;
+  }
+}
+/* A count typed (or a name changed) by hand takes ownership of that cell:
+   drop it from the scan records so deleting the image or resetting
+   readings never erases manual input. target null detaches both. */
+function detachScanChange(name,target){
+  const entries=state.draft&&state.draft.scanEntries;
+  if(!entries)return;
+  const key=normalizeName(name);
+  for(const e of entries){
+    if(target===null||e.target===target)
+      e.changes=e.changes.filter(c=>normalizeName(c.name)!==key);
+  }
+}
 if(!Array.isArray(state.sessions))state.sessions=[];
 if(!Array.isArray(state.todos))state.todos=[];
 state.todos=state.todos.filter(t=>t&&typeof t.text==="string");
@@ -639,7 +694,7 @@ function startTimer(atMs){
       if(r.start.trim()!=="")continue;
       const k=normalizeName(r.name),end=endByName.get(k);
       if(end==null||end<=0||used.has(k))continue;
-      used.add(k);r.start=String(end);filled++;
+      used.add(k);detachScanChange(r.name,"start");r.start=String(end);filled++;
     }
   }
   draft.runningSince=startedAt;
@@ -678,6 +733,8 @@ $("runs-plus").addEventListener("click",()=>setRuns(d().runs+1));
 $("item-list").addEventListener("input",e=>{
   const el=e.target.closest("[data-f]");if(!el)return;
   const i=+el.dataset.i,f=el.dataset.f,row=d().rows[i];if(!row)return;
+  if((f==="name"||f==="start"||f==="end")&&el.value!==row[f])
+    detachScanChange(row.name,f==="name"?null:f);
   row[f]=el.value;
   if(f==="price")row.manualPrice=true;
   if(f==="name"){
@@ -697,7 +754,7 @@ $("item-list").addEventListener("change",e=>{
 $("item-list").addEventListener("click",e=>{
   const btn=e.target.closest("[data-act]");if(!btn)return;
   const i=+btn.dataset.i;
-  if(btn.dataset.act==="del"){d().rows.splice(i,1);refresh(false)}
+  if(btn.dataset.act==="del"){const r=d().rows[i];if(r)detachScanChange(r.name,null);d().rows.splice(i,1);refresh(false)}
   if(btn.dataset.act==="auto"){const r=d().rows[i],it=r&&marketFor(r.name);if(it){r.price=formatPrice(it.priceDiv);r.manualPrice=false;refresh(false)}}
 });
 $("items-toggle").addEventListener("click",()=>setItemsOpen(!state.itemsOpen,true));
@@ -793,6 +850,7 @@ $("finish-btn").addEventListener("click",()=>{
   /* next draft: end counts become start counts */
   state.draft={...freshDraft(),farmType:draft.farmType,farmDetail:draft.farmDetail,mapCostAuto:draft.mapCostAuto!==false,
     rows:draft.rows.map(r=>({...r,start:r.end,end:""}))};
+  clearScanUi();
   applyMarketPrices();
   syncDraftFields();refresh(false);renderRecords();saveNow();
   $("records-h").scrollIntoView({behavior:"smooth",block:"start"});
@@ -1071,6 +1129,7 @@ $("clear-btn").addEventListener("click",()=>{
     setTimeout(()=>{clearArmed=false;$("clear-btn").textContent="全データを消す"},5000);return}
   clearArmed=false;$("clear-btn").textContent="全データを消す";
   state={draft:freshDraft(),sessions:[],todos:[],itemsOpen:false,marketCache:state.marketCache,theme:state.theme};
+  clearScanUi();
   applyMarketPrices();expandedId=null;editingId=null;
   syncDraftFields();setItemsOpen(false,false);refresh(false);renderRecords();renderTodos();saveNow();
   $("data-msg").textContent="全データを消しました。";
@@ -1196,10 +1255,29 @@ const ABYSS_SLOT_ORDER=["保存された頭蓋骨","噛み切られた顎骨","�
   "噛み切られた肋骨","保存された肋骨","古代の肋骨","保存された背骨",
   "アビスの反響のお告げ","支配者のお告げ","君主のお告げ","ブラックブラッドのお告げ",
   "腐食のお告げ","光のお告げ","左手のネクロマンシーのお告げ","右手のネクロマンシーのお告げ"];
-let scanTarget="start",scanItems=null,scanFiles=0;
+let scanTarget="start",scanItems=null,scanBatch=null,scanBusy=false;
 let scanMode="screenshot";
 try{if(localStorage.getItem("poe2-scan-mode")==="photo")scanMode="photo"}catch(e){}
-const scanPreviews={start:[],end:[]};
+/* Preview thumbnails keyed by image id (scan entry / shot id). Session
+   only: after a reload the entries remain deletable by label, just
+   without the picture. */
+const scanPreviews={};
+/* Images read (or being read) but not yet reflected: still reading,
+   waiting in the review list, or failed/cancelled. Session only. */
+let scanShots=[];
+function scanEntries(){return d().scanEntries||(d().scanEntries=[])}
+function dropPreview(id){
+  if(scanPreviews[id])URL.revokeObjectURL(scanPreviews[id]);
+  delete scanPreviews[id];
+}
+/* Clear every reading artifact on screen (not the draft counts). */
+function clearScanUi(){
+  for(const id of Object.keys(scanPreviews))dropPreview(id);
+  scanShots=[];scanItems=null;scanBatch=null;
+  $("scan-error").classList.add("hidden");
+  $("scan-applied").classList.add("hidden");
+  renderScanReview();
+}
 function renderScanCounts(){
   renderFinishGate();
   for(const t of["start","end"]){
@@ -1207,10 +1285,146 @@ function renderScanCounts(){
     const el=$("scan-"+t+"-count");
     el.textContent=n>0?n+"枚読み込み済み":"未読み込み";
     el.style.color=n>0?"var(--gain)":"var(--dim)";
-    const hint=$("scan-"+t+"-hint");
-    hint.innerHTML=scanPreviews[t].map((u,i)=>'<img src="'+u+'" alt="'+(t==="start"?"開始":"終了")+'スクショのプレビュー'+(i+1)+'">').join("");
+  }
+  const entries=scanEntries();
+  const thumb=(id,label,target)=>scanPreviews[id]
+    ?'<img class="shot-thumb" src="'+scanPreviews[id]+'" alt="'+(target==="start"?"開始":"終了")+"に読み込んだ画像（"+esc(label)+'）">'
+    :'<span class="shot-thumb shot-thumb-empty" aria-hidden="true">'+icon("camera")+"</span>";
+  const li=(id,target,label,sub,subErr,delAttr)=>{
+    const tlabel=target==="start"?"開始":"終了";
+    return "<li>"+thumb(id,label,target)
+      +'<span class="shot-main"><span class="shot-title">'+tlabel+"・"+esc(label)+"</span>"
+      +'<span class="shot-sub'+(subErr?" shot-sub-err":"")+'">'+esc(sub)+"</span></span>"
+      +'<button type="button" class="btn btn-ghost btn-sm shot-del" '+delAttr+'="'+esc(id)
+      +'" aria-label="'+tlabel+"の画像（"+esc(label)+"）を削除"
+      +(delAttr==="data-del-entry"?"して反映を戻す":"")+'"'
+      +(scanBusy?" disabled":"")+">"+icon("trash")+"削除</button></li>";
+  };
+  const html=entries.map(e=>li(e.id,e.target,e.label,
+      e.changes.length>0?e.changes.length+"件反映":"反映なし",false,"data-del-entry")).join("")
+    +scanShots.map(sh=>li(sh.id,sh.target,sh.label,
+      sh.status==="pending"?"読み取り中…"
+        :sh.status==="review"?"確認画面で反映待ち":"個数には反映されていません",
+      sh.status==="failed","data-del-shot")).join("");
+  const ul=$("scan-shots");
+  ul.innerHTML=html;
+  ul.classList.toggle("hidden",html==="");
+  $("scan-reset-btn").disabled=scanBusy||(entries.length===0&&scanShots.length===0&&!scanItems
+    &&$("scan-error").classList.contains("hidden")
+    &&!(d().startScanCount>0)&&!(d().endScanCount>0));
+}
+/* Undo one entry's changes in the draft rows. Each change is reverted by
+   its delta (after - before), so summed contributions from other images
+   stay; a change superseded by a later image's absolute overwrite is
+   left alone. Hand-edited counts were detached from the records (see
+   detachScanChange), so manual input is never erased here. */
+function revertScanEntry(entry,entries){
+  const rows=d().rows;
+  const entryIdx=entries.findIndex(e=>e.id===entry.id);
+  const later=entryIdx>=0?entries.slice(entryIdx+1):[];
+  for(const change of[...entry.changes].reverse()){
+    const key=normalizeName(change.name);
+    const superseded=later.some(e=>e.target===entry.target
+      &&e.changes.some(c=>c.kind==="set"&&normalizeName(c.name)===key));
+    if(superseded)continue;
+    let idx=rows.findIndex(r=>normalizeName(r.name)===key&&r[entry.target]===change.after);
+    if(idx<0)idx=rows.findIndex(r=>normalizeName(r.name)===key);
+    const row=idx>=0?rows[idx]:undefined;
+    if(!row)continue;
+    const current=row[entry.target];
+    if(String(current).trim()!==""&&!Number.isFinite(parseFloat(current)))continue;
+    const result=num(current)-(num(change.after)-num(change.before??""));
+    row[entry.target]=result>0?String(Math.round(result*1000)/1000):"";
+    /* A row the scan itself added goes away once both counts are gone. */
+    if(change.before===null&&row.start===""&&row.end==="")rows.splice(idx,1);
   }
 }
+function scanAppliedMessage(text){
+  const msg=$("scan-applied");
+  msg.textContent=text;
+  msg.classList.remove("hidden");
+}
+/* Delete one read image and undo the counts it reflected. */
+function deleteScanEntry(entry){
+  const entries=scanEntries();
+  revertScanEntry(entry,entries);
+  d().scanEntries=entries.filter(e=>e.id!==entry.id);
+  if(entry.target==="start")d().startScanCount=Math.max(0,(d().startScanCount||0)-entry.weight);
+  else d().endScanCount=Math.max(0,(d().endScanCount||0)-entry.weight);
+  dropPreview(entry.id);
+  if(scanItems){
+    scanItems=scanItems.filter(i=>i.entryId!==entry.id);
+    if(scanItems.length===0)scanItems=null;
+    renderScanReview();
+  }
+  $("scan-error").classList.add("hidden");
+  scanAppliedMessage(entry.changes.length>0
+    ?(entry.target==="start"?"開始":"終了")+"の画像を削除し、反映した"+entry.changes.length+"件を戻しました。"
+    :(entry.target==="start"?"開始":"終了")+"の画像を削除しました。");
+  refresh(false);renderScanCounts();saveNow();
+}
+/* Delete an image that reflected nothing (failed, cancelled, or still
+   waiting in the review list — its review items go with it). */
+function deleteScanShot(shot){
+  scanShots=scanShots.filter(sh=>sh.id!==shot.id);
+  dropPreview(shot.id);
+  if(scanItems)scanItems=scanItems.filter(i=>i.entryId!==shot.id);
+  if(scanBatch&&scanBatch.shotIds.includes(shot.id)){
+    scanBatch.shotIds=scanBatch.shotIds.filter(id=>id!==shot.id);
+    scanBatch.readCount=Math.max(0,scanBatch.readCount-1);
+    if(!scanItems||scanItems.length===0){
+      /* Nothing left to review: the batch's other images stay listed
+         as unreflected. */
+      for(const sh of scanShots)if(scanBatch.shotIds.includes(sh.id))sh.status="failed";
+      scanBatch=null;scanItems=null;
+      $("scan-error").classList.add("hidden");
+    }
+    renderScanReview();
+  }else if(shot.status==="failed"){
+    $("scan-error").classList.add("hidden");
+  }
+  scanAppliedMessage("読み込んだ画像を削除しました。");
+  renderScanCounts();
+}
+/* Reset all readings: undo every reflected count (newest first), clear
+   previews/review, and return both targets to 未読み込み. Timer,
+   expenses, and hand-typed counts are untouched. */
+function resetScans(){
+  if(scanBusy)return;
+  const entries=scanEntries();
+  const remaining=[...entries];
+  while(remaining.length>0){
+    const entry=remaining.pop();
+    revertScanEntry(entry,[...remaining,entry]);
+  }
+  const reflected=entries.reduce((sum,e)=>sum+e.changes.length,0);
+  d().scanEntries=[];d().startScanCount=0;d().endScanCount=0;
+  clearScanUi();
+  scanAppliedMessage(reflected>0
+    ?"読み込みをリセットし、反映した"+reflected+"件を戻しました。"
+    :"読み込みをリセットしました。");
+  refresh(false);renderScanCounts();saveNow();
+}
+function cancelScanReview(){
+  if(scanBatch)
+    for(const sh of scanShots)if(scanBatch.shotIds.includes(sh.id))sh.status="failed";
+  scanBatch=null;scanItems=null;
+  renderScanReview();renderScanCounts();
+}
+$("scan-shots").addEventListener("click",e=>{
+  const entryBtn=e.target.closest("[data-del-entry]");
+  if(entryBtn){
+    const entry=scanEntries().find(x=>x.id===entryBtn.dataset.delEntry);
+    if(entry)deleteScanEntry(entry);
+    return;
+  }
+  const shotBtn=e.target.closest("[data-del-shot]");
+  if(shotBtn){
+    const shot=scanShots.find(x=>x.id===shotBtn.dataset.delShot);
+    if(shot)deleteScanShot(shot);
+  }
+});
+$("scan-reset-btn").addEventListener("click",resetScans);
 let tesseractPromise=null;
 function loadTesseract(){
   if(window.Tesseract)return Promise.resolve(window.Tesseract);
@@ -1559,11 +1773,11 @@ function setScanMode(mode){
   try{localStorage.setItem("poe2-scan-mode",mode)}catch(e){}
   renderScanMode();
 }
-let scanBusy=false;
 function setScanBusy(busy){
   scanBusy=busy;
   for(const id of["scan-mode-screenshot","scan-mode-photo","scan-start-btn","scan-end-btn"])
     $(id).disabled=busy;
+  renderScanCounts();
 }
 $("scan-mode-screenshot").addEventListener("click",()=>setScanMode("screenshot"));
 $("scan-mode-photo").addEventListener("click",()=>setScanMode("photo"));
@@ -1620,52 +1834,103 @@ function renderScanReview(){
   box.querySelectorAll("[data-scan-name]").forEach(el=>el.addEventListener("change",renderScanReview));
   box.querySelectorAll("[data-scan-count]").forEach(el=>el.addEventListener("input",()=>{scanItems[+el.dataset.scanCount].count=el.value}));
   box.querySelectorAll("[data-scan-del]").forEach(el=>el.addEventListener("click",()=>{scanItems.splice(+el.dataset.scanDel,1);renderScanReview()}));
-  $("scan-add").addEventListener("click",()=>{scanItems.push({name:"",count:"1",include:true});renderScanReview()});
-  $("scan-cancel").addEventListener("click",()=>{scanItems=null;renderScanReview()});
+  $("scan-add").addEventListener("click",()=>{scanItems.push({name:"",count:"1",include:true,entryId:null});renderScanReview()});
+  $("scan-cancel").addEventListener("click",cancelScanReview);
   $("scan-apply").addEventListener("click",applyScan);
 }
 function applyScan(){
   const included=(scanItems||[]).filter(i=>i.include&&i.name.trim()!=="");
-  const sums=new Map();
+  const batch=scanBatch;
+  const target=batch?batch.target:scanTarget;
+  /* An item already applied by an earlier image in the same selection
+     is summed ("add"); otherwise it overwrites ("set"). Each change is
+     recorded against its image so deleting it can undo just its part. */
+  const batchKeys=new Set();
+  const changesByEntry=new Map();
+  const appliedNames=new Set();
+  const recordChange=(entryId,change)=>{
+    const list=changesByEntry.get(entryId)||[];
+    const existing=list.find(c=>normalizeName(c.name)===normalizeName(change.name));
+    if(existing)existing.after=change.after;else list.push(change);
+    changesByEntry.set(entryId,list);
+  };
   for(const it of included){
-    const name=it.name.trim(),key=normalizeName(name);
-    const cur=sums.get(key)||{name,count:0};
-    cur.count+=num(it.count);sums.set(key,cur);
-  }
-  let applied=0;
-  for(const {name,count} of sums.values()){
+    const name=it.name.trim();
     let row=d().rows.find(r=>normalizeName(r.name)===normalizeName(name));
+    const mi=marketFor(name);
+    const canonical=row?row.name:(mi&&mi.nameJa?mi.nameJa:name);
+    const key=normalizeName(canonical);
+    const kind=batchKeys.has(key)?"add":"set";
+    const after=kind==="add"?String(num(row?row[target]:"")+num(it.count)):String(num(it.count));
+    const entryId=it.entryId&&batch&&batch.shotIds.includes(it.entryId)?it.entryId:null;
+    recordChange(entryId,{name:canonical.slice(0,60),
+      before:row?String(row[target]).slice(0,20):null,after:after.slice(0,20),kind});
     if(!row){
-      const mi=marketFor(name);
-      row={name:mi&&mi.nameJa?mi.nameJa:name,start:"",end:"",price:mi?formatPrice(mi.priceDiv):"",manualPrice:false};
+      row={name:canonical,start:"",end:"",price:mi?formatPrice(mi.priceDiv):"",manualPrice:false};
       d().rows.push(row);
     }
-    row[scanTarget]=String(count);
-    applied++;
+    row[target]=after;
+    batchKeys.add(key);
+    appliedNames.add(key);
   }
-  if(scanTarget==="start")d().startScanCount=(d().startScanCount||0)+scanFiles;
-  else d().endScanCount=(d().endScanCount||0)+scanFiles;
-  scanItems=null;renderScanReview();renderScanCounts();
-  const msg=$("scan-applied");
-  msg.textContent=(scanTarget==="start"?"開始":"終了")+"個数に"+applied+"件反映しました。アイテム一覧で確認できます。";
-  msg.classList.remove("hidden");
+  const newEntries=[];
+  if(batch){
+    for(const shotId of batch.shotIds){
+      const shot=scanShots.find(sh=>sh.id===shotId);
+      newEntries.push({id:shotId,batchId:batch.id,target,
+        label:shot?shot.label:"画像",weight:1,changes:changesByEntry.get(shotId)||[]});
+    }
+    scanShots=scanShots.filter(sh=>!batch.shotIds.includes(sh.id));
+    if(target==="start")d().startScanCount=(d().startScanCount||0)+batch.readCount;
+    else d().endScanCount=(d().endScanCount||0)+batch.readCount;
+  }
+  const manualChanges=changesByEntry.get(null);
+  if(manualChanges&&manualChanges.length>0)
+    newEntries.push({id:makeScanId(),batchId:batch?batch.id:makeScanId(),target,
+      label:"確認画面で手入力",weight:0,changes:manualChanges});
+  if(newEntries.length>0){
+    const all=[...scanEntries(),...newEntries];
+    /* Keep the newest 100 image records; older reflections stay in the
+       counts but can no longer be undone individually. */
+    const kept=all.slice(-100);
+    for(const e of all.slice(0,all.length-kept.length))dropPreview(e.id);
+    d().scanEntries=kept;
+  }
+  scanItems=null;scanBatch=null;renderScanReview();renderScanCounts();
+  scanAppliedMessage((target==="start"?"開始":"終了")+"個数に"+appliedNames.size+"件反映しました。アイテム一覧で確認できます。");
   if(!state.itemsOpen)setItemsOpen(true,true);else refresh(false);
   saveNow();
 }
 async function onScanFiles(files){
   const list=[...files].filter(f=>f.type.startsWith("image/"));
   if(list.length===0||scanBusy)return;
-  const previewBase=scanPreviews[scanTarget].length;
-  for(const f of list)scanPreviews[scanTarget].push(URL.createObjectURL(f));
+  const target=scanTarget;
+  /* Starting a new read discards any open review; its images stay
+     listed as unreflected so they can still be deleted/reset. */
+  if(scanBatch){
+    for(const sh of scanShots)if(scanBatch.shotIds.includes(sh.id))sh.status="failed";
+    scanBatch=null;
+  }
+  scanItems=null;renderScanReview();
+  /* Each image gets an id up front; once reflected it becomes a scan
+     entry (with its applied changes recorded) so it can be deleted
+     later with its reflection undone. */
+  const batchId=makeScanId();
+  const shots=list.map(f=>({id:makeScanId(),file:f,target,
+    label:(f.name||"画像").slice(0,60),status:"pending"}));
+  for(const sh of shots){
+    scanShots.push({id:sh.id,target,label:sh.label,status:"pending"});
+    scanPreviews[sh.id]=URL.createObjectURL(sh.file);
+  }
   renderScanCounts();
   const prog=$("scan-progress"),err=$("scan-error");
   err.classList.add("hidden");$("scan-applied").classList.add("hidden");
   setScanBusy(true);
+  const results=shots.map(sh=>({shot:sh,items:[],read:false,skipped:false}));
   try{
     const tabKind=d().farmType==="アビス"?"abyss":"currency"; /* タブ選択は廃止。アビスファーム時はアビスタブとして対応付ける */
-    let items=[],readCount=0,skippedCount=0;
-    for(let idx=0;idx<list.length;idx++){
-      const f=list[idx];
+    for(let idx=0;idx<shots.length;idx++){
+      const shot=shots[idx],result=results[idx],f=shot.file;
       const prefix=list.length>1?(idx+1)+"/"+list.length+"枚目":"";
       let fileItems;
       if(scanMode==="photo"){
@@ -1678,12 +1943,20 @@ async function onScanFiles(files){
         }catch(e){/* 検出失敗時は既定の四角形を合わせてもらう */}
         prog.classList.add("hidden");
         const chosen=await editPanelCorners(f,prefix?prefix+"の四隅合わせ":"スタッシュ枠の四隅合わせ",corners);
-        if(!chosen){skippedCount++;continue}
+        if(!chosen){
+          /* Cancelled photos leave no trace. */
+          result.skipped=true;
+          scanShots=scanShots.filter(sh=>sh.id!==shot.id);
+          dropPreview(shot.id);
+          renderScanCounts();
+          continue;
+        }
         prog.textContent=(prefix?prefix+"を補正して読み取り中…":"傾きを補正して読み取り中…")
           +"（初回はOCRの読み込みで少し時間がかかります）";
         prog.classList.remove("hidden");
         const warped=await warpPanelPhoto(f,chosen);
-        scanPreviews[scanTarget][previewBase+idx]=warped.previewUrl;
+        dropPreview(shot.id);
+        scanPreviews[shot.id]=warped.previewUrl;
         renderScanCounts();
         fileItems=await ocrCanvas(warped.canvas,tabKind);
       }else{
@@ -1692,48 +1965,60 @@ async function onScanFiles(files){
         prog.classList.remove("hidden");
         fileItems=await ocrImage(f,tabKind);
       }
-      readCount++;
-      items=items.concat(fileItems);
+      result.read=true;
+      /* Merge same-name guesses within this image only; duplicates
+         across images sum at apply time so each image's contribution
+         stays attributable. */
+      const merged=new Map(),rest=[];
+      for(const it of fileItems){
+        const item={name:it.name,count:it.count,include:it.include,entryId:shot.id};
+        if(!it.name){rest.push(item);continue}
+        const key=normalizeName(it.name),cur=merged.get(key);
+        if(cur)cur.count=String(num(cur.count)+num(it.count));
+        else merged.set(key,item);
+      }
+      result.items=[...merged.values(),...rest];
     }
-    scanFiles=readCount;
-    if(items.length===0&&readCount===0&&skippedCount>0){
-      scanItems=null;renderScanReview();
-      const msg=$("scan-applied");
-      msg.textContent="写真の読み取りをやめました。";
-      msg.classList.remove("hidden");
+    const readResults=results.filter(r=>r.read);
+    const skippedCount=results.filter(r=>r.skipped).length;
+    if(readResults.length===0&&skippedCount>0){
+      scanAppliedMessage("写真の読み取りをやめました。");
       return;
     }
+    scanBatch={id:batchId,target,
+      shotIds:readResults.map(r=>r.shot.id),readCount:readResults.length};
+    for(const sh of scanShots)if(scanBatch.shotIds.includes(sh.id))sh.status="review";
+    const items=readResults.flatMap(r=>r.items);
+    /* Named guesses first, unnamed ones after (stable). */
+    items.sort((a,b)=>(a.name?0:1)-(b.name?0:1));
     if(items.length===0){
-      scanItems=[{name:"",count:"1",include:true}];
+      scanItems=[{name:"",count:"1",include:true,entryId:null}];
       err.textContent=scanMode==="photo"
         ?"数字を読み取れませんでした。四隅をスタッシュ枠の角にぴったり合わせて、もう一度試してください。確認画面で手入力することもできます。"
         :"数字を読み取れませんでした。確認画面で手入力するか、スロット部分だけを切り抜いたスクショで試してください。";
       err.classList.remove("hidden");
     }else{
-      /* merge same-name guesses across images */
-      const merged=new Map(),rest=[];
-      for(const it of items){
-        if(!it.name){rest.push(it);continue}
-        const key=normalizeName(it.name),cur=merged.get(key);
-        if(cur)cur.count=String(num(cur.count)+num(it.count));
-        else merged.set(key,{...it});
-      }
-      scanItems=[...merged.values(),...rest];
+      scanItems=items;
     }
-    renderScanReview();
+    renderScanReview();renderScanCounts();
     $("scan-review").scrollIntoView({behavior:"smooth",block:"nearest"});
   }catch(e){
-    scanItems=[{name:"",count:"1",include:true}];
+    /* Nothing was reflected; keep the images listed as deletable
+       failed shots so delete/reset can clear them. */
+    scanBatch=null;
+    for(const sh of scanShots)
+      if(shots.some(x=>x.id===sh.id))sh.status="failed";
+    scanItems=[{name:"",count:"1",include:true,entryId:null}];
     renderScanReview();
     err.textContent="OCRを読み込めませんでした（ネット接続を確認してください）。確認画面で個数を手入力することもできます。";
     err.classList.remove("hidden");
   }finally{prog.classList.add("hidden");setScanBusy(false)}
 }
 for(const t of["start","end"]){
-  $("scan-"+t+"-btn").addEventListener("click",()=>{scanTarget=t;$("scan-file").click()});
+  $("scan-"+t+"-btn").addEventListener("click",()=>{if(scanBusy)return;scanTarget=t;$("scan-file").click()});
   const btn=$("scan-"+t+"-btn");
   btn.addEventListener("dragover",e=>e.preventDefault());
-  btn.addEventListener("drop",e=>{e.preventDefault();scanTarget=t;onScanFiles(e.dataTransfer.files)});
+  btn.addEventListener("drop",e=>{e.preventDefault();if(scanBusy)return;scanTarget=t;onScanFiles(e.dataTransfer.files)});
 }
 $("scan-file").addEventListener("change",e=>{if(e.target.files)onScanFiles(e.target.files);e.target.value=""});
 
