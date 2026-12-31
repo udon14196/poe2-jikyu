@@ -861,6 +861,14 @@ function renderMarket(){
 }
 const MARKET_CATEGORIES=[["Currency","カレンシー"],["Expedition","エクスペディション"],["Fragments","フラグメント"],["Ritual","オーメン"],["Essences","エッセンス"],["SoulCores","ソウルコア"],["Runes","ルーン"],["Abyss","アビス"],["UncutGems","未カットジェム"],["LineageSupportGems","リネージュ"],["Delirium","液体の感情"],["Breach","触媒"],["Verisium","ヴェリシウム"],["Idols","アイドル"],["Forgemarks","フォージマーク"]];
 async function fetchMarketDirect(){
+  /* poe.ninja API has no CORS header, so GitHub Pages cannot fetch it
+     directly. market.json (same origin, refreshed hourly by GitHub
+     Actions) is the primary source; direct fetch stays as fallback
+     for environments where CORS does not apply. */
+  try{
+    const m=await(await fetch("./market.json",{cache:"no-store"})).json();
+    if(m&&Array.isArray(m.items)&&m.items.length>0)return m;
+  }catch(e){/* fall through to direct fetch */}
   const base="https://poe.ninja";
   const leagues=await(await fetch(base+"/poe2/api/economy/leagues")).json();
   const league=leagues&&leagues[0]&&leagues[0].id;
@@ -2974,6 +2982,12 @@ $("scan-file").addEventListener("change",e=>{if(e.target.files)onScanFiles(e.tar
 applyTheme();
 renderMarket();
 syncDraftFields();
+/* silently refresh prices on load when the snapshot is over an hour old */
+if(!market.fetchedAt||Date.now()-market.fetchedAt>3600000){
+  fetchMarketDirect().then(m=>{
+    if(m&&m.fetchedAt>market.fetchedAt){market=m;state.marketCache=market;buildLookup();applyMarketPrices();renderMarket();refresh(false)}
+  }).catch(()=>{/* keep embedded snapshot */});
+}
 setItemsOpen(!!state.itemsOpen,false);
 updateSummary();
 renderRecords();
